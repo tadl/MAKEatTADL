@@ -1,7 +1,8 @@
 # Automations
 
-This is the current behavior retained during the custom staff interface port.
-Changes to these rules can be reviewed separately with the makerspace specialist.
+The staff workflow guide shows what happens when someone submits, edits, or
+collects a job. **Administration → Automations** controls the four nightly
+rules on the custom admin branch.
 
 ## Staff edits and incoming requests
 
@@ -48,6 +49,36 @@ have a zero cost. Pricing changes are outside this interface port.
 
 ## Scheduled maintenance
 
+### Managing rules in the app
+
+An administrator can pause each rule, set its interval in whole calendar days,
+and edit the message that goes into the job conversation and patron email.
+Each message editor lists its available placeholders. For example, a quote
+reminder can include `{estimate}`. The email subject, reply address, and
+patron login link come from the mailer.
+
+Use **Preview changes** to see example messages with fictional details and counts of
+jobs eligible today under the proposed settings. Saving records the change in
+the activity log. The nightly batch reads the saved policy and calendar date
+once at startup. Individually invoked tasks read the policy when they start.
+Shortening an interval or resuming a paused rule can make existing jobs due.
+The workflow guide shows the saved schedule to operational staff.
+
+| Rule | Default | Applies to |
+| --- | --- | --- |
+| Quote reminder | Every 7 days | Patron print job with a positive estimate and an unanswered, dated information request |
+| Cancel unanswered request | After 14 days | Print job still in Information requested with a dated request, including jobs without a positive estimate |
+| Pickup reminder | Every 7 days | Print or scan job ready for pickup with a completion date |
+| Mark abandoned | After 30 days | Print or scan job still ready for pickup with a completion date |
+
+Reminder intervals start at the information request or completion date, then
+start again when a reminder is sent. An enabled cancellation or abandonment
+takes precedence on its due date. Pausing that status change allows the
+corresponding reminders to continue if enabled. When both rules are enabled,
+the first reminder must come before the status change.
+
+### Scheduler and delivery
+
 The tracked application configuration requests
 `rake print_jobs:nightly_maintenance` daily at `0 12 * * *`. The scheduler's own
 timezone and the live installed schedule must be checked on the deployment host;
@@ -55,33 +86,26 @@ this document describes repository configuration, not a verified production run.
 
 The batch runs these tasks in order:
 
-1. `print_jobs:info_requests_nudge_and_cancel`: considers print jobs in Information
-   requested. Jobs without `information_requested_at` are skipped. At 7–13 days,
-   a Patron-category job with a positive estimate gets a quote reminder if none
-   has been sent in the preceding seven days. At 14 days or later, the job is
-   cancelled, regardless of category or estimate. Cancellation rechecks status
-   and response-window timestamp under a row lock to avoid acting on a stale
-   response window.
-2. `print_jobs:send_pickup_reminders`: considers any job Ready for pickup with a
-   completion date. A reminder is due seven days after completion or the last
-   reminder. No reminder is sent once the job reaches the 30-day abandonment
-   threshold.
-3. `print_jobs:abandon_overdue_pickups`: marks Ready for pickup jobs Abandoned at
-   30 days after completion and sends the existing courtesy message and email.
+1. `print_jobs:info_requests_nudge_and_cancel` handles quote reminders and
+   cancellation. Automatic cancellation uses the configured notice. A staff
+   member cancelling a job manually uses the existing job-status message.
+2. `print_jobs:send_pickup_reminders` handles pickup reminders.
+3. `print_jobs:abandon_overdue_pickups` handles abandonment and its notice.
 
 Preview tasks are `print_jobs:info_requests_preview`,
 `print_jobs:pickup_reminders_preview`, and `print_jobs:pickup_abandon_preview`.
-They do not change jobs or send messages. Their output includes patron contact
-information, so keep that output out of Git, issue trackers, and shared logs.
+The CLI previews report eligible job IDs and counts using the same queries
+as the admin preview. They do not send messages or change jobs. Live tasks
+recheck eligibility under a job lock before acting.
 
 The tasks require the configured automation staff account. They set the current
 staff/audit actor to that account and restore the prior context afterward.
 Maintenance emails are delivered synchronously before a task process exits.
 Reminder timestamps are written only after successful delivery. If one task
 section fails, the batch still attempts later sections and exits with an overall
-failure. There is no persistent per-job retry queue; a repeated run after a
-partially completed section can repeat messages. Preview and review the relevant
-job history before manually retrying a failure.
+failure. Database changes for a single job roll back if delivery raises. A mail
+provider can accept a message before the transaction commits, so review job and
+delivery history before manually retrying a failed section.
 
 ## Delivery, links, and inbound email
 
@@ -104,11 +128,13 @@ received callback as a portal reply.
 
 ## Source and verification
 
-The rules live in `app/models/job.rb`, `app/models/print_job.rb`,
-`app/models/message.rb`, `lib/tasks/print_jobs.rake`, the mailers, and
+Scheduled policy lives in `AutomationPolicy`, eligibility in
+`ScheduledAutomations`, and notice wording in `AutomationMessage`.
+The Rake tasks invoke `lib/print_jobs_tasks.rb` to apply the rules. Event-based rules live in `app/models/job.rb`,
+`app/models/print_job.rb`, `app/models/message.rb`, the mailers, and
 `app/controllers/inbound_controller.rb`. Conversation posting and read receipts
 live in `app/controllers/admin/jobs_controller.rb`; the public controller retains
-submission and magic-link handling. The port keeps these backend rules intact.
+submission and magic-link handling.
 
 Regression tests cover model transitions, attribution, response windows,
 scheduled delivery/failure behavior, signed inbound email, and the replacement

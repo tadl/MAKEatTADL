@@ -14,6 +14,9 @@ Rails.application.routes.draw do
     root to: 'dashboard#show'
     get 'stats', to: 'statistics#index', as: :stats
     get 'help', to: 'help#show', as: :help
+    resource :automations, only: [:show, :update] do
+      post :preview
+    end
     resource :preferences, only: :update
 
     resources :jobs do

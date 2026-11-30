@@ -141,7 +141,7 @@ class Job < ApplicationRecord
     job_label = is_a?(PrintJob) ? 'print' : 'scan'
 
     msg = conversation.messages.create!(
-      body: <<~EOS.strip,
+      body: Current.automation_cancellation_message || <<~EOS.strip,
         Hello,
 
         We’re writing to let you know your #{job_label} request ##{id} has been cancelled.

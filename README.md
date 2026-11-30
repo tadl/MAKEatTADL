@@ -196,6 +196,9 @@ paused. An inactive location does not enable the service.
   patron contact details, and read the model library and statistics.
 - Administrators also create/delete records, manage configuration and staff
   roles, merge patrons, and inspect the activity log.
+- Under **Administration → Automations**, administrators can adjust reminder
+  intervals and deadlines, pause individual rules, and preview the wording
+  patrons will receive. [Scheduled automation guide](docs/automations.md#managing-rules-in-the-app)
 - See [permissions](docs/admin-permissions.md) for the enforced access matrix and
   [the port inventory](docs/admin-port-inventory.md) for workflow/automation coverage.
 

@@ -34,27 +34,25 @@
 <section class="admin-card overflow-hidden p-0 mb-8" aria-labelledby="automation-heading">
   <div class="px-5 py-4 border-b border-slate-200">
     <h2 id="automation-heading" class="text-xl font-semibold mb-0">Automations</h2>
-    <p class="admin-muted mt-1">These rules are carried forward from the existing app. Changing the interface does not change the rules.</p>
+    <% if can?(:manage, AutomationPolicy) %>
+      <%= link_to "Manage scheduled rules", admin_automations_path, class: "admin-link" %>
+    <% end %>
   </div>
   <div class="overflow-x-auto">
+    <%= render "admin/help/job_triggers" %>
+  </div>
+  <h3 class="px-5 pt-5 font-semibold">Scheduled maintenance</h3>
+  <div class="overflow-x-auto">
     <table class="admin-table">
-      <thead><tr><th scope="col">Trigger</th><th scope="col">Result</th><th scope="col">Timing and conditions</th></tr></thead>
+      <thead><tr><th scope="col">Rule</th><th scope="col">Current schedule</th></tr></thead>
       <tbody>
-        <tr><th scope="row" class="font-medium">First estimated weight</th><td>Calculate estimate, request information, and notify the patron.</td><td>On an update to a patron print job; requires a conversation. Suppressed for Ongoing jobs.</td></tr>
-        <tr><th scope="row" class="font-medium">Patron replies</th><td>Move Information requested to Response received.</td><td>When the patron’s message is saved, from the portal or inbound email.</td></tr>
-        <tr><th scope="row" class="font-medium">Printer assignment changes</th><td>Set print type and normally move to In progress.</td><td>Ongoing, Cancelled, Rejected, Archived, Ready for pickup, and Abandoned keep their status.</td></tr>
-        <tr><th scope="row" class="font-medium">Enter In progress</th><td>Send start notification and add a portal message.</td><td>Only for an opted-in print job on a publicly viewable printer; suppressed for Ongoing jobs.</td></tr>
-        <tr><th scope="row" class="font-medium">First actual weight or resin volume</th><td>Calculate cost, record completion, mark Ready for pickup, and notify the patron.</td><td>On an update to a print job with a conversation. Resin volume applies to resin printing. Suppressed for Ongoing jobs.</td></tr>
-        <tr><th scope="row" class="font-medium">Pickup date saved</th><td>Archive the job.</td><td>On a job update when the pickup date changes to a populated value.</td></tr>
-        <tr><th scope="row" class="font-medium">Cancelled or Rejected</th><td>Add a conversation message and notify the patron.</td><td>On transition to that status, for either print or scan jobs.</td></tr>
-        <tr><th scope="row" class="font-medium">Quote follow-up</th><td>Send a reminder for an unanswered estimate.</td><td>The maintenance task considers print jobs in Information requested. At 7–13 days since the request, reminders require a Patron category, a positive estimate, and no reminder in the last 7 days.</td></tr>
-        <tr><th scope="row" class="font-medium">Unanswered information request</th><td>Cancel the request and send its cancellation notice.</td><td>The maintenance task cancels print jobs still in Information requested at 14 days. Requests without a recorded information-request timestamp are skipped.</td></tr>
-        <tr><th scope="row" class="font-medium">Pickup reminder</th><td>Send a reminder that the item is waiting.</td><td>The maintenance task checks Ready for pickup jobs with a completion date. First due after 7 days, then 7 days after the last reminder. Stops at 30 days.</td></tr>
-        <tr><th scope="row" class="font-medium">Uncollected item</th><td>Mark Abandoned and send a notice.</td><td>The maintenance task processes Ready for pickup jobs 30 days after completion.</td></tr>
+        <tr><th scope="row">Quote reminders</th><td><%= @policy.quote_reminder_enabled? ? "Every #{pluralize(@policy.quote_reminder_days, 'day')} for unanswered patron print requests with a positive estimate." : "Paused." %></td></tr>
+        <tr><th scope="row">Cancel unanswered requests</th><td><%= @policy.auto_cancel_enabled? ? "After #{pluralize(@policy.auto_cancel_days, 'day')} in Information requested, cancel the print job and notify the patron." : "Paused." %></td></tr>
+        <tr><th scope="row">Pickup reminders</th><td><%= @policy.pickup_reminder_enabled? ? "Every #{pluralize(@policy.pickup_reminder_days, 'day')} after completion or the last reminder while the job awaits pickup." : "Paused." %></td></tr>
+        <tr><th scope="row">Abandon uncollected items</th><td><%= @policy.auto_abandon_enabled? ? "After #{pluralize(@policy.auto_abandon_days, 'day')} from completion, mark ready jobs Abandoned and notify the patron." : "Paused." %></td></tr>
       </tbody>
     </table>
   </div>
-  <p class="admin-muted text-sm px-5 py-4 border-t border-slate-200">Scheduled rules run when the server’s maintenance task is invoked. The interface does not run or reschedule that task.</p>
 </section>
 
 <section class="admin-card overflow-hidden p-0 mb-8" aria-labelledby="statuses-heading">

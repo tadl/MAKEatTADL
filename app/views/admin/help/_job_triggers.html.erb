@@ -1,0 +1,12 @@
+<table class="admin-table">
+  <thead><tr><th scope="col">Trigger</th><th scope="col">Result</th><th scope="col">Timing and conditions</th></tr></thead>
+  <tbody>
+    <tr><th scope="row" class="font-medium">First estimated weight</th><td>Calculate estimate, request information, and notify the patron.</td><td>On an update to a patron print job; requires a conversation. Suppressed for Ongoing jobs.</td></tr>
+    <tr><th scope="row" class="font-medium">Patron replies</th><td>Move Information requested to Response received.</td><td>When the patron’s message is saved, from the portal or inbound email.</td></tr>
+    <tr><th scope="row" class="font-medium">Printer assignment changes</th><td>Set print type and normally move to In progress.</td><td>Ongoing, Cancelled, Rejected, Archived, Ready for pickup, and Abandoned keep their status.</td></tr>
+    <tr><th scope="row" class="font-medium">Enter In progress</th><td>Send start notification and add a portal message.</td><td>Only for an opted-in print job on a publicly viewable printer; suppressed for Ongoing jobs.</td></tr>
+    <tr><th scope="row" class="font-medium">First actual weight or resin volume</th><td>Calculate cost, record completion, mark Ready for pickup, and notify the patron.</td><td>On an update to a print job with a conversation. Resin volume applies to resin printing. Suppressed for Ongoing jobs.</td></tr>
+    <tr><th scope="row" class="font-medium">Pickup date saved</th><td>Archive the job.</td><td>On a job update when the pickup date changes to a populated value.</td></tr>
+    <tr><th scope="row" class="font-medium">Cancelled or Rejected</th><td>Add a conversation message and notify the patron.</td><td>On transition to that status, for either print or scan jobs.</td></tr>
+  </tbody>
+</table>

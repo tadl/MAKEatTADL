@@ -50,6 +50,7 @@ The existing patron-update permission is preserved through explicit update autho
 | Activity log | Administrator inspection of audited records, actors, timestamps, actions, and changes. |
 | Statistics | Existing report definitions, date presets and location filters; summary metrics, category breakdown, daily quantity/material charts and filament color chart. |
 | Help | Current workflow, status reference, automation map, and existing staff-guide link. |
+| Automations | Administrators can preview and configure the four scheduled rules and their patron messages. |
 
 Association choices were alphabetical in RailsAdmin rather than ordered by the legacy position field. Active-only pickup and color choices, optional relationships, read-only calculated costs, and printer-driven print type all need to survive the port.
 
@@ -57,7 +58,10 @@ RailsAdmin supplied generic search/filter/sort/export/pagination and administrat
 
 ## Existing automation map
 
-These rules belong to the existing models, portal/inbound controllers, and Rake tasks. The UI port documents and invokes them; it does not replace them.
+The models and portal/inbound controllers handle job events. The Rake tasks and
+admin preview share scheduled eligibility rules. The table shows the initial
+timing for each scheduled rule. Administrators can change those intervals in
+the [Automations screen](automations.md#managing-rules-in-the-app).
 
 | Trigger | Existing owner | Effect |
 | --- | --- | --- |

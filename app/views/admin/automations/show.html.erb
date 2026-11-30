@@ -1,0 +1,52 @@
+<div class="admin-page-header">
+  <div>
+    <h1>Automations</h1>
+    <p>The server is configured for daily maintenance. Saved changes apply to existing jobs when maintenance runs.</p>
+  </div>
+</div>
+
+<%= render "admin/shared/errors", record: @policy %>
+<% if @preview %>
+  <p role="status" class="mb-5 rounded-lg border border-brand-100 bg-brand-50 p-4 text-brand-800">Unsaved preview. The counts below use today’s jobs and your proposed rules. Message examples use fictional job details.</p>
+<% end %>
+<%# Both submit buttons use Rails' CSRF protection. The destinations have different paths and methods. %>
+<%= form_with model: @policy, url: preview_admin_automations_path, method: :post, authenticity_token: form_authenticity_token, class: "space-y-6" do |form| %>
+  <%= form.hidden_field :lock_version %>
+  <div class="grid gap-6 xl:grid-cols-2">
+    <section class="admin-card" aria-labelledby="estimate-heading">
+      <h2 id="estimate-heading" class="mb-4 text-xl font-semibold">Unanswered information requests</h2>
+      <div class="divide-y divide-slate-200">
+        <%= render "rule", form: form, rule: :quote_reminder, title: "Send quote reminders",
+              description: "Remind patrons about a positive estimate, counting from the information request and then the last reminder.",
+              interval_label: "Reminder interval in days" %>
+        <%= render "rule", form: form, rule: :auto_cancel, title: "Cancel unanswered requests",
+              description: "Cancel print jobs still waiting for a reply and send the patron a cancellation notice.",
+              interval_label: "Days since information was requested" %>
+      </div>
+    </section>
+    <section class="admin-card" aria-labelledby="pickup-heading">
+      <h2 id="pickup-heading" class="mb-4 text-xl font-semibold">Jobs ready for pickup</h2>
+      <div class="divide-y divide-slate-200">
+        <%= render "rule", form: form, rule: :pickup_reminder, title: "Send pickup reminders",
+              description: "Remind patrons about a ready item, counting from completion and then the last reminder.",
+              interval_label: "Reminder interval in days" %>
+        <%= render "rule", form: form, rule: :auto_abandon, title: "Mark uncollected jobs abandoned",
+              description: "Move ready jobs to Abandoned and send the patron a notice.",
+              interval_label: "Days since completion" %>
+      </div>
+    </section>
+  </div>
+  <div class="admin-actions">
+    <%= form.button "Preview changes", type: "submit", name: nil, data: { turbo: false }, class: "admin-btn" %>
+    <%= form.button "Save automation settings", type: "submit", name: "_method", value: "patch", formaction: admin_automations_path,
+          data: { turbo_confirm: "Save these automation settings? The next maintenance run will use them for existing jobs." },
+          class: "admin-btn admin-btn-primary" %>
+  </div>
+<% end %>
+
+<details class="admin-card mt-8">
+  <summary class="cursor-pointer font-semibold">Job-triggered automations</summary>
+  <div class="mt-4 overflow-x-auto">
+    <%= render "admin/help/job_triggers" %>
+  </div>
+</details>

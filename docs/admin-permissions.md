@@ -14,6 +14,7 @@ custom actions, models, and installed authorization adapter on November 17,
 | Operation | Staff | Administrator |
 | --- | --- | --- |
 | Overview, statistics, workflow guide | Allowed | Allowed |
+| Preview or change scheduled rules and message wording in Automations | Denied | Allowed |
 | View and update existing jobs | Allowed | Allowed |
 | Create, delete, bulk delete, or export jobs | Denied | Allowed |
 | Read and send job conversations | Allowed | Allowed |

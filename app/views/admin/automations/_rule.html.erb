@@ -1,0 +1,34 @@
+<fieldset class="py-5">
+  <legend class="sr-only"><%= title %></legend>
+  <%= form.label "#{rule}_enabled", class: "inline-flex cursor-pointer items-center gap-2 font-semibold" do %>
+    <%= form.check_box "#{rule}_enabled", class: "h-5 w-5 accent-brand-700" %>
+    <%= title %>
+  <% end %>
+  <p class="admin-muted mt-2 text-sm"><%= description %></p>
+  <div class="admin-field mt-4">
+    <%= form.label "#{rule}_days", interval_label, class: "admin-label" %>
+    <%= form.number_field "#{rule}_days", required: true, min: 1, max: 3650, step: 1, class: "admin-input max-w-28" %>
+  </div>
+  <% if @due_counts %>
+    <p class="admin-muted mt-3 text-sm"><strong><%= pluralize(@due_counts.fetch(rule), "job") %></strong> eligible today under <%= @preview ? "proposed" : "saved" %> settings.</p>
+  <% end %>
+  <div class="admin-field mt-4">
+    <%= form.label "#{rule}_message", "Patron message", class: "admin-label" %>
+    <%= form.text_area "#{rule}_message", value: @policy.message_template(rule), required: true, rows: 6, maxlength: AutomationMessage::MAX_LENGTH,
+          class: "admin-input", aria: { describedby: "#{rule}_tokens" } %>
+    <p id="<%= rule %>_tokens" class="admin-muted text-sm">
+      Available placeholders
+      <% AutomationMessage.tokens(rule).each do |name| %>
+        <code class="inline-block">{<%= name %>}</code>
+      <% end %>
+    </p>
+    <details class="text-sm">
+      <summary class="cursor-pointer font-medium">Default wording</summary>
+      <p class="mt-2 whitespace-pre-wrap break-words"><%= AutomationMessage.default(rule) %></p>
+    </details>
+  </div>
+  <% if @preview %>
+    <h3 class="admin-label mt-4">Example message</h3>
+    <p class="rounded-lg bg-slate-50 p-3 text-sm whitespace-pre-wrap break-words"><%= @policy.sample_message(rule) %></p>
+  <% end %>
+</fieldset>

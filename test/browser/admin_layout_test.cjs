@@ -219,7 +219,7 @@ const { chromium } = require('playwright');
         }
         confirmationCount += 1;
       }
-      if (screenshots && ['overview.html', 'jobs.html', 'job.html', 'models.html', 'job-conversation.html'].includes(name)) {
+      if (screenshots && ['overview.html', 'jobs.html', 'job.html', 'models.html', 'job-conversation.html', 'automations.html'].includes(name)) {
         await page.screenshot({ path: path.join(screenshots, name.replace('.html', '-desktop.png')), fullPage: true });
       }
       await page.setViewportSize({ width: 390, height: 844 });
@@ -231,7 +231,7 @@ const { chromium } = require('playwright');
           .slice(0, 20).map(element => ({ tag: element.tagName, class: element.className, width: element.getBoundingClientRect().width, text: element.textContent.slice(0, 80) }))
       }));
       assert.ok(overflow.width <= overflow.viewport, `${name}: no page-wide overflow on mobile: ${JSON.stringify(overflow)}`);
-      if (screenshots && ['overview.html', 'jobs.html', 'job-edit.html', 'models.html'].includes(name)) {
+      if (screenshots && ['overview.html', 'jobs.html', 'job-edit.html', 'models.html', 'automations.html'].includes(name)) {
         // Reload after the resize assertion so screenshots show a clean mobile
         // compositor rather than a resized desktop sticky-sidebar layer.
         await page.reload();
@@ -240,6 +240,31 @@ const { chromium } = require('playwright');
       }
       await page.setViewportSize({ width: 1440, height: 1000 });
     }
+
+    // Preview and Save share a form. Exercise the actual browser/Turbo submission
+    // so only the confirmed Save takes the settings update path.
+    await page.goto(origin + '/admin/automations');
+    const quoteMessage = page.locator('textarea[name="automation_policy[quote_reminder_message]"]');
+    const wording = 'The estimate is {estimate}. Please reply when you can.';
+    await quoteMessage.fill(wording);
+    await page.getByRole('button', { name: 'Preview changes' }).click();
+    await page.waitForURL(origin + '/admin');
+    assert.equal(mutations.at(-1).url, '/admin/automations/preview');
+    assert.equal(mutations.at(-1).method, 'POST');
+    assert.equal(new URLSearchParams(mutations.at(-1).body).get('automation_policy[quote_reminder_message]'), wording);
+
+    await page.goto(origin + '/admin/automations');
+    await waitForDialogs();
+    await quoteMessage.fill(wording);
+    await page.getByRole('button', { name: 'Save automation settings' }).click();
+    await dialog.waitFor({ state: 'visible' });
+    await acceptDialog.click();
+    await page.waitForURL(origin + '/admin');
+    const saved = mutations.at(-1);
+    assert.equal(saved.url, '/admin/automations');
+    const savedFields = new URLSearchParams(saved.body);
+    assert.ok(saved.method === 'PATCH' || (saved.method === 'POST' && savedFields.get('_method') === 'patch'));
+    assert.equal(savedFields.get('automation_policy[quote_reminder_message]'), wording);
 
     // Preference requests use the actual controller contract, while these
     // static fixtures stand in for Rails' separately tested database writes.

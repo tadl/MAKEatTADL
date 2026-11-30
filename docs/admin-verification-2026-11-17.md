@@ -13,8 +13,18 @@ the application's conversation route.
 
 ## Latest verification and review readiness
 
-The latest local run after the pagination, appearance, CI, catalog-selection,
-and November 20 pickup changes passed **274 Rails tests and 9,380 assertions** with `CI=1`, with no
+The November 30 automation-management update passed **295 Rails tests and
+9,725 assertions** locally. Both Chrome suites passed, including 28 staff
+pages at desktop and mobile widths and 20 in-viewport confirmations. The new
+tests exercise draft preview, confirmed save, concurrent editors, access
+control, and delivery of each scheduled notice. A separate local rehearsal
+loaded the current `main` schema, inserted a synthetic ordinary staff account,
+and ran the rewrite migrations. The account kept its permissions, received
+the default appearance settings, and all four nightly rules had the expected
+initial timing.
+
+The November 20 run after the pagination, appearance, CI, catalog-selection,
+and pickup changes passed **274 Rails tests and 9,380 assertions** with `CI=1`, with no
 failures, errors, or skips. Both Chrome suites passed: 27 desktop/mobile page checks, 19 viewport
 confirmation controls, user-menu/appearance behavior, and chart navigation,
 theme changes, and failure recovery. Production-mode assets and eager loading

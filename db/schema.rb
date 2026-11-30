@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_17_230000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_30_120500) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -62,6 +62,35 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_17_230000) do
     t.index ["created_at"], name: "index_audits_on_created_at"
     t.index ["request_uuid"], name: "index_audits_on_request_uuid"
     t.index ["user_id", "user_type"], name: "user_index"
+  end
+
+  create_table "automation_policies", force: :cascade do |t|
+    t.boolean "quote_reminder_enabled", default: true, null: false
+    t.integer "quote_reminder_days", default: 7, null: false
+    t.boolean "auto_cancel_enabled", default: true, null: false
+    t.integer "auto_cancel_days", default: 14, null: false
+    t.boolean "pickup_reminder_enabled", default: true, null: false
+    t.integer "pickup_reminder_days", default: 7, null: false
+    t.boolean "auto_abandon_enabled", default: true, null: false
+    t.integer "auto_abandon_days", default: 30, null: false
+    t.integer "lock_version", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.text "quote_reminder_message"
+    t.text "auto_cancel_message"
+    t.text "pickup_reminder_message"
+    t.text "auto_abandon_message"
+    t.check_constraint "NOT (pickup_reminder_enabled AND auto_abandon_enabled) OR pickup_reminder_days < auto_abandon_days", name: "automation_policies_pickup_before_abandon"
+    t.check_constraint "NOT (quote_reminder_enabled AND auto_cancel_enabled) OR quote_reminder_days < auto_cancel_days", name: "automation_policies_quote_before_cancel"
+    t.check_constraint "auto_abandon_days >= 1 AND auto_abandon_days <= 3650", name: "automation_policies_auto_abandon_days_range"
+    t.check_constraint "auto_cancel_days >= 1 AND auto_cancel_days <= 3650", name: "automation_policies_auto_cancel_days_range"
+    t.check_constraint "char_length(auto_abandon_message) >= 1 AND char_length(auto_abandon_message) <= 4000", name: "automation_policies_auto_abandon_message_length"
+    t.check_constraint "char_length(auto_cancel_message) >= 1 AND char_length(auto_cancel_message) <= 4000", name: "automation_policies_auto_cancel_message_length"
+    t.check_constraint "char_length(pickup_reminder_message) >= 1 AND char_length(pickup_reminder_message) <= 4000", name: "automation_policies_pickup_reminder_message_length"
+    t.check_constraint "char_length(quote_reminder_message) >= 1 AND char_length(quote_reminder_message) <= 4000", name: "automation_policies_quote_reminder_message_length"
+    t.check_constraint "id = 1", name: "automation_policies_singleton"
+    t.check_constraint "pickup_reminder_days >= 1 AND pickup_reminder_days <= 3650", name: "automation_policies_pickup_reminder_days_range"
+    t.check_constraint "quote_reminder_days >= 1 AND quote_reminder_days <= 3650", name: "automation_policies_quote_reminder_days_range"
   end
 
   create_table "categories", force: :cascade do |t|

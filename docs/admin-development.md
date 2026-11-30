@@ -230,6 +230,12 @@ and cannot start a reprint.
 
 ## Before accepting the branch
 
+- With an administrator account and synthetic jobs, open **Administration →
+  Automations**. Shorten a reminder interval, edit its patron message, and
+  preview how many jobs qualify. Read the sample as the patron would. Review
+  what should happen when an unanswered quote or uncollected item reaches its
+  deadline. Use the staff workflow guide to see how the saved policy is
+  communicated to the people working the queue.
 - Walk through real staff tasks with synthetic data at desktop and narrow widths.
 - Check all former admin surfaces against the inventory, including less frequent
   configuration, export, deletion, and merge tasks.
