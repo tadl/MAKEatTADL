@@ -1,8 +1,12 @@
 <table class="admin-table">
   <thead><tr><th scope="col">Trigger</th><th scope="col">Result</th><th scope="col">Timing and conditions</th></tr></thead>
   <tbody>
+    <tr><th scope="row" class="font-medium">Public request submitted</th><td>Send a receipt and copy any request notes into the conversation.</td><td>After a print or scan request is saved.</td></tr>
     <tr><th scope="row" class="font-medium">First estimated weight</th><td>Calculate estimate, request information, and notify the patron.</td><td>On an update to a patron print job; requires a conversation. Suppressed for Ongoing jobs.</td></tr>
+    <tr><th scope="row" class="font-medium">Enter Information requested</th><td>Start a new response window and clear the previous quote reminder date.</td><td>Each time the job enters this status. The nightly rules count from this date.</td></tr>
     <tr><th scope="row" class="font-medium">Patron replies</th><td>Move Information requested to Response received.</td><td>When the patron’s message is saved, from the portal or inbound email.</td></tr>
+    <tr><th scope="row" class="font-medium">Staff posts a reply or note</th><td>A public reply emails the patron. A staff note stays in the staff conversation.</td><td>An @mention makes the message a staff note and notifies each matching colleague once.</td></tr>
+    <tr><th scope="row" class="font-medium">Staff opens a conversation</th><td>Mark its unread patron messages as read for everyone on staff.</td><td>Opening the conversation is enough. Mention notifications are marked read only for the person viewing them.</td></tr>
     <tr><th scope="row" class="font-medium">Printer assignment changes</th><td>Set print type and normally move to In progress.</td><td>Ongoing, Cancelled, Rejected, Archived, Ready for pickup, and Abandoned keep their status.</td></tr>
     <tr><th scope="row" class="font-medium">Enter In progress</th><td>Send start notification and add a portal message.</td><td>Only for an opted-in print job on a publicly viewable printer; suppressed for Ongoing jobs.</td></tr>
     <tr><th scope="row" class="font-medium">First actual weight or resin volume</th><td>Calculate cost, record completion, mark Ready for pickup, and notify the patron.</td><td>On an update to a print job with a conversation. Resin volume applies to resin printing. Suppressed for Ongoing jobs.</td></tr>
