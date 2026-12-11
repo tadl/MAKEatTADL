@@ -1,6 +1,6 @@
-require "csv"
-
 class Admin::ResourcesController < Admin::BaseController
+  include Admin::Exportable
+
   # Only these administrative tables are addressable. URL input never becomes a class name.
   RESOURCES = {
     "printers" => { model: Printer, label: "Printers", fields: %i[name pickup_location_id print_type_code printer_model bed_size location], columns: %i[name pickup_location print_type printer_model bed_size] },
@@ -71,14 +71,16 @@ class Admin::ResourcesController < Admin::BaseController
   def export
     authorize! :export, resource_model
     columns = ([:id] + resource_definition[:columns]).uniq
-    rows = filtered_scope.map { |record| columns.index_with { |field| export_value(record, field) } }
+    @status_counts = Job.group(:status_id).count if resource_key == "statuses"
+    rows = Admin::RecordExport.new(filtered_scope) do |record|
+      columns.index_with { |field| export_value(record, field) }
+    end
     respond_to do |format|
       format.csv do
-        csv = CSV.generate { |file| file << columns; rows.each { |row| file << row.values.map { |value| csv_value(value) } } }
-        send_data csv, filename: "#{resource_key}-#{Date.current}.csv", type: "text/csv"
+        stream_export rows.csv(columns), filename: "#{resource_key}-#{Date.current}.csv", type: "text/csv"
       end
-      format.json { render json: rows }
-      format.xml { render xml: rows.to_xml(root: resource_key.tr("_", "-")) }
+      format.json { stream_export rows.json, type: "application/json" }
+      format.xml { stream_export rows.xml(root: resource_key.tr("_", "-")), type: "application/xml" }
     end
   end
 
@@ -154,6 +156,8 @@ class Admin::ResourcesController < Admin::BaseController
   end
 
   def export_value(record, field)
+    return @status_counts.fetch(record.id, 0) if field == :jobs_count
+
     value = field == :audited_changes ? filtered_audit_changes(record.audited_changes) : record.public_send(field)
     value = value.name if value.is_a?(ApplicationRecord) && value.respond_to?(:name)
     value.is_a?(Hash) || value.is_a?(Array) ? value.to_json : value
@@ -163,8 +167,4 @@ class Admin::ResourcesController < Admin::BaseController
     ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters + [/token/, /secret/, /password/]).filter(changes || {})
   end
   helper_method :filtered_audit_changes
-
-  def csv_value(value)
-    value.is_a?(String) && value.match?(/\A[\s\uFEFF]*[=+\-@]/) ? "'#{value}" : value
-  end
 end

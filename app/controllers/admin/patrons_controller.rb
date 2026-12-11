@@ -1,7 +1,9 @@
-require "csv"
-
 module Admin
   class PatronsController < BaseController
+    include Admin::Exportable
+
+    SEARCH_LIMIT = 20
+
     before_action :load_patron, only: %i[show edit update destroy merge]
 
     def index
@@ -91,19 +93,19 @@ module Admin
       authorize! :export, Patron
       @query = params[:q].to_s.strip.first(200)
       filename = "patrons-#{Date.current.iso8601}"
+      csv = request.format.html? || request.format.csv?
+      scope = filtered_patrons.select(:id, :name, :email, :created_at).order(:id)
+      records = Admin::RecordExport.new(scope) do |patron|
+        { id: patron.id, name: patron.name, email: patron.email,
+          created_at: csv ? patron.created_at.iso8601 : patron.created_at }
+      end
       case request.format.symbol
       when :html, :csv
-        csv = CSV.generate do |rows|
-          rows << ["ID", "Name", "Email", "Created"]
-          filtered_patrons.find_each do |patron|
-            rows << [patron.id, csv_text(patron.name), csv_text(patron.email), patron.created_at.iso8601]
-          end
-        end
-        send_data csv, filename: "#{filename}.csv", type: "text/csv"
+        stream_export records.csv(%w[ID Name Email Created]), filename: "#{filename}.csv", type: "text/csv"
       when :json
-        send_data export_records.to_json, filename: "#{filename}.json", type: "application/json"
+        stream_export records.json, filename: "#{filename}.json", type: "application/json"
       when :xml
-        send_data export_records.to_xml(root: "patrons", skip_types: true), filename: "#{filename}.xml", type: "application/xml"
+        stream_export records.xml(root: "patrons", skip_types: true), filename: "#{filename}.xml", type: "application/xml"
       else
         head :not_acceptable
       end
@@ -151,17 +153,6 @@ module Admin
         scope = scope.where("patrons.name ILIKE :query OR patrons.email ILIKE :query", query: query)
       end
       scope
-    end
-
-    def csv_text(value)
-      text = value.to_s
-      text.match?(/\A[\s\uFEFF]*[=+\-@]/) ? "'#{text}" : text
-    end
-
-    def export_records
-      filtered_patrons.find_each.map do |patron|
-        patron.attributes.slice("id", "name", "email", "created_at")
-      end
     end
   end
 end

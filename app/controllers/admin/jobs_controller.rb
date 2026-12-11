@@ -1,7 +1,7 @@
-require "csv"
-
 module Admin
   class JobsController < BaseController
+    include Admin::Exportable
+
     MESSAGE_IMAGE_TYPES = %w[image/jpeg image/png image/gif image/webp image/heic image/heif image/heic-sequence image/heif-sequence].freeze
     JOB_LIST_PARAMS = %w[scope status_id category_id type pickup_location worked_by q from to sort direction page per_page].freeze
 
@@ -109,7 +109,8 @@ module Admin
 
     def export
       authorize! :export, Job
-      records = filtered_jobs.includes(:patron, :status, :category, :assigned_printer).map do |job|
+      scope = filtered_jobs.includes(:patron, :status, :category, :assigned_printer)
+      records = Admin::RecordExport.new(scope) do |job|
         { id: job.id, type: job.type, patron: job.patron.name, email: job.patron.email,
           status: job.status.name, category: job.category.name, pickup_location: job.pickup_location,
           printer: job.assigned_printer&.name, received_at: job.created_at.iso8601,
@@ -121,21 +122,16 @@ module Admin
       format = params[:format].presence || "csv"
       filename = "make-jobs-#{Date.current.iso8601}.#{format}"
       if format == "json"
-        return send_data records.to_json, filename: filename, type: "application/json"
+        return stream_export records.json, filename: filename, type: "application/json"
       elsif format == "xml"
-        return send_data records.to_xml(root: "jobs"), filename: filename, type: "application/xml"
+        return stream_export records.xml(root: "jobs"), filename: filename, type: "application/xml"
       elsif format != "csv"
         return head :not_acceptable
       end
-      data = CSV.generate do |csv|
-        csv << ["Job", "Type", "Patron", "Email", "Status", "Category", "Pickup location", "Printer",
-                "Received", "Completed", "Picked up", "Quantity", "Estimated weight (g)", "Actual weight (g)",
-                "Resin (mL)", "Estimated cost", "Actual cost", "Notes"]
-        records.each do |record|
-          csv << record.values.map { |value| csv_value(value) }
-        end
-      end
-      send_data data, filename: filename, type: "text/csv; charset=utf-8"
+      data = records.csv(["Job", "Type", "Patron", "Email", "Status", "Category", "Pickup location", "Printer",
+                          "Received", "Completed", "Picked up", "Quantity", "Estimated weight (g)", "Actual weight (g)",
+                          "Resin (mL)", "Estimated cost", "Actual cost", "Notes"])
+      stream_export data, filename: filename, type: "text/csv; charset=utf-8"
     end
 
     def conversation
@@ -380,10 +376,6 @@ module Admin
     def valid_message_image?(image)
       image.is_a?(ActionDispatch::Http::UploadedFile) && image.tempfile&.size.to_i.positive? &&
         MESSAGE_IMAGE_TYPES.include?(image.content_type.to_s.downcase)
-    end
-
-    def csv_value(value)
-      value.is_a?(String) && value.match?(/\A(?:[\s\uFEFF]*[=+\-@]|[\t\r\n])/) ? "'#{value}" : value
     end
   end
 end

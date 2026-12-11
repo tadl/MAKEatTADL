@@ -1,6 +1,6 @@
-require "csv"
-
 class Admin::PrintableModelsController < Admin::BaseController
+  include Admin::Exportable
+
   COLLECTIONS = {
     "staff" => { label: "Staff library", category: "Staff" },
     "assistive" => { label: "Assistive", category: "Assistive" },
@@ -81,19 +81,16 @@ class Admin::PrintableModelsController < Admin::BaseController
 
   def export
     authorize! :export, PrintableModel
-    rows = filtered_scope.includes(:category).map do |model|
+    rows = Admin::RecordExport.new(filtered_scope.includes(:category)) do |model|
       { id: model.id, name: model.name, code: model.code, collection: library_collection_label(model.category), weight_grams: model.weight_grams, notes: model.notes }
     end
     respond_to do |format|
       format.csv do
-        csv = CSV.generate do |file|
-          file << %w[id name code collection weight_grams notes]
-          rows.each { |row| file << row.values.map { |value| value.is_a?(String) && value.match?(/\A[\s\uFEFF]*[=+\-@]/) ? "'#{value}" : value } }
-        end
-        send_data csv, filename: "models-#{Date.current}.csv", type: "text/csv"
+        csv = rows.csv(%w[id name code collection weight_grams notes])
+        stream_export csv, filename: "models-#{Date.current}.csv", type: "text/csv"
       end
-      format.json { render json: rows }
-      format.xml { render xml: rows.to_xml(root: "models") }
+      format.json { stream_export rows.json, type: "application/json" }
+      format.xml { stream_export rows.xml(root: "models"), type: "application/xml" }
     end
   end
 
