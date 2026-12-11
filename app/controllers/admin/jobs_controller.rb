@@ -49,12 +49,37 @@ module Admin
 
     def update
       authorize! :update, @job
-      @job.assign_attributes(job_params)
-      if valid_job_references? && @job.save
+      override = submitted_message_override if params.key?(:message_override)
+      saved = @job.with_lock do
+        if override&.stale_record?(@job)
+          @job.errors.add(:base, "Another update changed this job. Review the latest details and reapply your changes.")
+          next false
+        end
+        @job.assign_attributes(job_params)
+        @job.message_override = override
+        valid_job_references? && @job.save
+      end
+      if saved
         redirect_to admin_job_path(@job, **job_list_context), notice: "Job ##{@job.id} updated."
       else
         load_form_options
         render :edit, status: :unprocessable_content
+      end
+    end
+
+    def preview_messages
+      authorize! :override_messages, @job
+      if params[:job_revision].present? && params[:job_revision] != JobMessageOverride.revision(@job)
+        return render json: { error: "Another update changed this job. Reload it to review the latest details." }, status: :conflict
+      end
+      @job.assign_attributes(job_params.slice(*JobMessageOverride::PREVIEW_FIELDS))
+      # Print validation applies the same printer, status, and price calculations as Save.
+      # Scan notices depend only on the proposed status; no uploads are assigned or validated.
+      if valid_job_references? && (!@job.is_a?(PrintJob) || @job.valid?)
+        defaults = @job.messages_for_update
+        render json: { messages: defaults, digest: JobMessageOverride.digest(@job, defaults) }
+      else
+        render json: { error: @job.errors.full_messages.to_sentence }, status: :unprocessable_content
       end
     end
 
@@ -220,6 +245,14 @@ module Admin
     end
 
     private
+
+    def submitted_message_override
+      authorize! :override_messages, @job
+      fields = params.expect(message_override: [:enabled, :digest, { messages: JobMessageOverride::LABELS.keys }])
+      return unless fields[:enabled] == "1"
+
+      JobMessageOverride.new(digest: fields[:digest], messages: fields[:messages].to_h)
+    end
 
     def job_list_filters
       @job_list_filters ||= begin

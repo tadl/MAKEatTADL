@@ -16,6 +16,7 @@ custom actions, models, and installed authorization adapter on November 17,
 | Overview, statistics, workflow guide | Allowed | Allowed |
 | Preview or change scheduled rules and message wording in Automations | Denied | Allowed |
 | View and update existing jobs | Allowed | Allowed |
+| Preview and override an automatic patron message in the job editor | Denied | Allowed |
 | Create, delete, bulk delete, or export jobs | Denied | Allowed |
 | Read and send job conversations | Allowed | Allowed |
 | Attach, download, and remove job model files | Allowed | Allowed |

@@ -1,0 +1,26 @@
+<% override = @job.message_override %>
+<% defaults = override ? @job.messages_for_update : {} %>
+<% bodies = override&.matches?(@job, defaults) ? override.messages : defaults %>
+<section class="admin-card">
+  <label class="flex items-center gap-3">
+    <%= check_box_tag "message_override[enabled]", "1", override.present?, class: "rounded border-slate-300",
+      data: { message_override_target: "enabled", action: "change->message-override#toggle" } %>
+    <span>message override</span>
+  </label>
+  <fieldset class="mt-4 space-y-4" <%= "hidden disabled" unless override %> data-message-override-target="panel">
+    <legend class="sr-only">Patron messages for this update</legend>
+    <%= hidden_field_tag "message_override[digest]", override && JobMessageOverride.digest(@job, defaults), data: { message_override_target: "digest" } %>
+    <p role="status" class="admin-muted text-sm" data-message-override-target="status"><%= "These changes won’t send a patron message." if override && defaults.empty? %></p>
+    <div class="space-y-4" data-message-override-target="editors">
+      <% bodies.each do |kind, body| %>
+        <div class="admin-field">
+          <%= label_tag "override-#{kind}", JobMessageOverride::LABELS.fetch(kind), class: "admin-label" %>
+          <%= text_area_tag "message_override[messages][#{kind}]", body, id: "override-#{kind}", rows: 7, maxlength: AutomationMessage::MAX_LENGTH,
+            required: true, class: "admin-input", data: { kind: kind, default_body: defaults.fetch(kind) } %>
+        </div>
+      <% end %>
+    </div>
+    <button type="button" hidden class="admin-btn admin-btn-secondary" data-message-override-target="retry" data-action="message-override#refresh">Retry preview</button>
+  </fieldset>
+  <template data-message-override-target="template"><div class="admin-field"><label class="admin-label"></label><textarea rows="7" maxlength="<%= AutomationMessage::MAX_LENGTH %>" required class="admin-input"></textarea></div></template>
+</section>

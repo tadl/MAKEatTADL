@@ -132,6 +132,11 @@ class AdminBrowserPagesTest < ActionDispatch::IntegrationTest
     export_page(admin_job_path(@job), "job.html")
     export_page(admin_job_path(@ready_job), "job-ready.html")
     export_page(edit_admin_job_path(@job), "job-edit.html")
+    [nil, 36].each do |weight|
+      post preview_messages_admin_job_path(@job), params: { job: { actual_weight: weight } }, as: :json
+      assert_response :success
+      File.write(File.join(@directory, weight ? "completion-preview.json" : "empty-preview.json"), response.body)
+    end
     export_page(conversation_admin_job_path(@job), "job-conversation.html")
     export_page(conversation_admin_job_path(@ready_job), "ready-job-conversation.html")
     export_page(files_admin_job_path(@job), "job-files.html")

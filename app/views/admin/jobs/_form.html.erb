@@ -1,5 +1,9 @@
 <%= render "admin/shared/errors", record: @job %>
-<%= form_with model: @job, scope: :job, url: @job.persisted? ? admin_job_path(@job, **job_list_context) : admin_jobs_path, multipart: true, class: "space-y-6" do |f| %>
+<% allow_override = @job.persisted? && can?(:override_messages, @job) %>
+<% override_data = { controller: "message-override", action: "input->message-override#changed submit->message-override#guard",
+  message_override_url_value: preview_messages_admin_job_path(@job), message_override_fields_value: JobMessageOverride::PREVIEW_FIELDS,
+  message_override_labels_value: JobMessageOverride::LABELS, message_override_revision_value: JobMessageOverride.revision(@job) } if allow_override %>
+<%= form_with model: @job, scope: :job, url: @job.persisted? ? admin_job_path(@job, **job_list_context) : admin_jobs_path, multipart: true, class: "space-y-6", data: override_data do |f| %>
   <section class="admin-card"><h2 class="mb-5 text-lg font-semibold">Request</h2><div class="grid gap-5 sm:grid-cols-2">
     <% if @job.new_record? %>
       <%= f.hidden_field :type %>
@@ -47,5 +51,6 @@
   <% end %>
 
   <% if @job.new_record? %><section class="admin-card"><h2 class="mb-5 text-lg font-semibold">Model files</h2><div class="admin-field"><%= f.label :model_files, "Upload STL or 3MF files", class: "admin-label" %><%= f.file_field :model_files, multiple: true, accept: ".stl,.3mf", class: "admin-input" %></div></section><% end %>
-  <div class="flex flex-wrap gap-3"><%= f.submit @job.persisted? ? "Save changes" : "Create job", class: "admin-btn admin-btn-primary" %><%= link_to "Cancel", @job.persisted? ? admin_job_path(@job, **job_list_context) : admin_jobs_path, class: "admin-btn admin-btn-secondary" %></div>
+  <%= render "message_override" if allow_override %>
+  <div class="flex flex-wrap gap-3"><%= f.submit @job.persisted? ? "Save changes" : "Create job", class: "admin-btn admin-btn-primary", data: { message_override_target: "save" } %><%= link_to "Cancel", @job.persisted? ? admin_job_path(@job, **job_list_context) : admin_jobs_path, class: "admin-btn admin-btn-secondary" %></div>
 <% end %>

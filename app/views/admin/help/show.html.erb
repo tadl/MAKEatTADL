@@ -20,6 +20,7 @@
     <section class="admin-card p-5" aria-labelledby="conversation-heading">
       <h2 id="conversation-heading" class="text-lg font-semibold mb-3">Messages and staff notes</h2>
       <p class="admin-muted">Regular conversation messages appear in the patron portal and send an email. Staff notes remain internal.</p>
+      <% if can?(:override_messages, Job) %><p class="admin-muted mt-3">In Edit job, check <strong>message override</strong> above Save changes to review and edit any automatic messages this change will send to the patron.</p><% end %>
       <p class="admin-muted mt-3">Use @username to mention a colleague. A message containing a mention becomes a staff note automatically and notifies matching staff.</p>
       <p class="admin-muted mt-3">Opening a conversation marks its unread patron messages and your mention notifications as read. Other staff members’ mention notifications stay unread.</p>
     </section>

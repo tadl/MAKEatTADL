@@ -40,8 +40,9 @@ class Job < ApplicationRecord
   # Archive automatically when pickup_date is set
   after_update :archive_if_picked_up, if: :saved_change_to_pickup_date?
 
-  after_update :notify_cancellation, if: :just_cancelled?
-  after_update :notify_rejection,   if: :just_rejected?
+  attr_accessor :message_override
+  before_update :prepare_update_messages
+  after_update :send_update_messages
 
   validates :status, presence: true
 
@@ -76,15 +77,14 @@ class Job < ApplicationRecord
     false
   end
 
-  # --------------------
-  # Automation guard �
-  # --------------------
-  # Returns true if this job is in a state where we should NOT run automations.
-  # We currently suppress automations when the status is `ongoing`.
-  def automations_suppressed?
-    current_status_code == 'ongoing'
-  rescue
-    false
+  def messages_for_update
+    return {} unless will_save_change_to_status_id?
+
+    case status_after_pickup
+    when "cancelled" then { "cancellation" => Current.automation_cancellation_message || cancellation_message }
+    when "rejected" then { "rejection" => rejection_message }
+    else {}
+    end
   end
 
   def record_work_by(staff)
@@ -138,60 +138,57 @@ class Job < ApplicationRecord
     self.last_quote_reminder_sent_at = nil
   end
 
-  # -------- Status-driven notifications --------
+  def status_after_pickup
+    return "archived" if will_save_change_to_pickup_date? && pickup_date.present?
 
-  def just_cancelled?
-    saved_change_to_status_id? && current_status_code == 'cancelled'
+    status&.code
   end
 
-  def just_rejected?
-    saved_change_to_status_id? && current_status_code == 'rejected'
+  def cancellation_message
+    job_label = is_a?(PrintJob) ? "print" : "scan"
+    <<~TEXT.strip
+      Hello,
+
+      We’re writing to let you know your #{job_label} request ##{id} has been cancelled.
+
+      If you have any questions or would like to resubmit, just reply to this message.
+    TEXT
   end
 
-  def current_status_code
-    # Avoid stale association cache by reading via id
-    Status.find(status_id).code
+  def rejection_message
+    job_label = is_a?(PrintJob) ? "print" : "scan"
+    <<~TEXT.strip
+      Hello,
+
+      We reviewed your #{job_label} request ##{id}, and unfortunately it has been rejected.
+      This can happen for a few reasons (e.g., technical limitations, safety concerns, or policy).
+
+      If you’d like help adjusting the model or have questions about next steps, reply here and we’ll be glad to assist.
+    TEXT
   end
 
-  def notify_cancellation
+  def prepare_update_messages
+    @update_messages = messages_for_update
+    return unless message_override
+
+    error = message_override.error_for(self, @update_messages)
+    if error
+      errors.add(:base, error)
+      throw :abort
+    end
+
+    @update_messages = @update_messages.keys.index_with { |kind| message_override.messages.fetch(kind) }
+  end
+
+  def send_update_messages
+    @update_messages.each { |kind, body| send_update_message(kind, body) }
+    self.message_override = nil
+  end
+
+  def send_update_message(kind, body)
     build_conversation! unless conversation
-
-    job_label = is_a?(PrintJob) ? 'print' : 'scan'
-
-    msg = conversation.messages.create!(
-      body: Current.automation_cancellation_message || <<~EOS.strip,
-        Hello,
-
-        We’re writing to let you know your #{job_label} request ##{id} has been cancelled.
-
-        If you have any questions or would like to resubmit, just reply to this message.
-      EOS
-      author:          Current.staff_user,
-      staff_note_only: false
-    )
-
-    deliver_patron_notification(msg, purpose: "cancellation")
-  end
-
-  def notify_rejection
-    build_conversation! unless conversation
-
-    job_label = is_a?(PrintJob) ? 'print' : 'scan'
-
-    msg = conversation.messages.create!(
-      body: <<~EOS.strip,
-        Hello,
-
-        We reviewed your #{job_label} request ##{id}, and unfortunately it has been rejected.
-        This can happen for a few reasons (e.g., technical limitations, safety concerns, or policy).
-
-        If you’d like help adjusting the model or have questions about next steps, reply here and we’ll be glad to assist.
-      EOS
-      author:          Current.staff_user,
-      staff_note_only: false
-    )
-
-    deliver_patron_notification(msg, purpose: "rejection")
+    message = conversation.messages.create!(body: body, author: Current.staff_user, staff_note_only: false)
+    deliver_patron_notification(message, purpose: kind)
   end
 
   def deliver_patron_notification(message, purpose:)

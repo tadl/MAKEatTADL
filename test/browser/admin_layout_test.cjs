@@ -592,6 +592,39 @@ const { chromium } = require('playwright');
     await preview.getByRole('button', { name: 'Zoom in', exact: true }).click();
     await preview.getByRole('button', { name: 'Reset view', exact: true }).click();
     const jobPath = Object.entries(pages).find(([, name]) => name === 'job.html')[0];
+    const previewUrl = origin + jobPath + '/preview_messages';
+    const override = page.getByRole('checkbox', { name: 'message override', exact: true });
+    const completionBody = page.locator('textarea[name="message_override[messages][completion]"]');
+    const saveEdit = page.getByRole('button', { name: 'Save changes', exact: true });
+    let failFirstPreview = true;
+    await page.route(previewUrl, route => {
+      if (failFirstPreview) {
+        failFirstPreview = false;
+        return route.fulfill({ status: 503, json: { error: 'Preview temporarily unavailable.' } });
+      }
+      const job = route.request().postDataJSON().job;
+      const previewFile = Number(job.actual_weight) === 36 ? 'completion-preview.json' : 'empty-preview.json';
+      return route.fulfill({ path: path.join(directory, previewFile), contentType: 'application/json' });
+    });
+    await page.goto(origin + jobPath + '/edit');
+    await waitForControllers('message-override');
+    await Promise.all([page.waitForResponse(previewUrl), override.check()]);
+    const retry = page.getByRole('button', { name: 'Retry preview' });
+    await retry.waitFor();
+    assert.equal(await saveEdit.isDisabled(), true, 'An unavailable preview cannot send an unreviewed override.');
+    await Promise.all([page.waitForResponse(previewUrl), retry.click()]);
+    assert.equal(await completionBody.count(), 0, 'Checking the override on an unchanged job adds no message.');
+    await page.locator('[name="job[actual_weight]"]').fill('36');
+    await completionBody.waitFor();
+    assert.match(await completionBody.inputValue(), /\$3\.60/);
+    const customPickupText = 'Your print is ready. Please ask at the service desk.';
+    await completionBody.fill(customPickupText);
+    await saveEdit.click();
+    await page.waitForURL(origin + '/admin');
+    assert.equal(mutations.at(-1).url, jobPath);
+    assert.ok(mutations.at(-1).body.includes(customPickupText), 'Saving submits the edited patron message.');
+    await page.unroute(previewUrl);
+
     const conversationPath = jobPath + '/conversation';
     const secondConversation = Object.entries(pages).find(([, name]) => name === 'ready-job-conversation.html')[0];
     const messageBox = page.getByRole('textbox', { name: 'Message', exact: true });

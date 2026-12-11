@@ -6,6 +6,11 @@ rules on the custom admin branch.
 
 ## Staff edits and incoming requests
 
+In **Edit job**, administrators can check **message override** above **Save changes**
+to see which messages the current edits will generate. They can edit each message
+before saving. The saved wording appears in the job conversation and in the email
+to the patron. The override applies to that edit only.
+
 | Trigger | Result | Patron notification |
 | --- | --- | --- |
 | Submit a public print or scan request | Creates a job and conversation; copies request notes into the conversation. Patron requests begin Pending; fidget, assistive, and staff print requests begin Approved. | Receipt email |

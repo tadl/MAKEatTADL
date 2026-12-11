@@ -11,11 +11,6 @@ class PrintJob < Job
   before_validation :compute_actual_cost, if: -> { will_save_change_to_actual_weight? }
   before_validation :compute_resin_cost,  if: -> { will_save_change_to_resin_volume_ml? }
 
-  # Notify flows (🚫 suppressed when status == 'ongoing')
-  after_update :send_cost_estimate_if_first_weight,       if: -> { just_set_slicer_weight? && !automations_suppressed? }
-  after_update :finalize_and_notify_if_actual_weight_set, if: -> { just_set_actual_weight?  && !automations_suppressed? }
-  after_update :finalize_and_notify_if_resin_volume_set,  if: -> { just_set_resin_volume?  && !automations_suppressed? }
-
   belongs_to :assigned_printer, class_name: 'Printer', optional: true
 
   validates :status,         presence: true
@@ -55,6 +50,31 @@ class PrintJob < Job
               when 1 then parts[0]                 # MM
               end
     self.print_time_estimate = minutes
+  end
+
+  def messages_for_update
+    messages = super
+    quote = first_value?(:slicer_weight)
+    completion = first_value?(:actual_weight)
+    resin_completion = first_value?(:resin_volume_ml)
+    return messages unless quote || completion || resin_completion
+    return messages if status_after_pickup == "ongoing" || (conversation.nil? && messages.empty?)
+
+    if quote && category&.name == "Patron"
+      messages["quote"] = <<~TEXT.strip
+        Hello,
+
+        The estimated cost for this order is $#{format('%.2f', slicer_cost)}.
+        If that sounds ok, let us know and we’ll add you to the queue.
+
+        Thank you
+      TEXT
+    end
+    messages["completion"] = completion_message("print", actual_weight) if completion
+    if resin_completion && resin_print?
+      messages["resin_completion"] = completion_message("resin print", resin_volume_ml)
+    end
+    messages
   end
 
   private
@@ -110,25 +130,9 @@ class PrintJob < Job
     (print_type&.code || assigned_printer&.print_type&.code) == 'resin'
   end
 
-  # First time slicer_weight gets set
-  def just_set_slicer_weight?
-    saved_change_to_slicer_weight? &&
-      slicer_weight_previously_was.blank? &&
-      slicer_weight.present?
-  end
-
-  # First time actual_weight gets set
-  def just_set_actual_weight?
-    saved_change_to_actual_weight? &&
-      actual_weight_previously_was.blank? &&
-      actual_weight.present?
-  end
-
-  # First time resin_volume_ml gets set
-  def just_set_resin_volume?
-    saved_change_to_resin_volume_ml? &&
-      resin_volume_ml_previously_was.blank? &&
-      resin_volume_ml.present?
+  def first_value?(field)
+    change = attribute_change_to_be_saved(field)
+    change && change.first.blank? && change.last.present?
   end
 
   # Single pricing helper
@@ -158,105 +162,29 @@ class PrintJob < Job
     self.actual_cost = estimated_cost_for(resin_volume_ml)
   end
 
-  # Notify patron with estimate the first time weight is entered — Patron only
-  def send_cost_estimate_if_first_weight
-    return if automations_suppressed?
-    return unless conversation
-    return unless category&.name == 'Patron' # suppress for Assistive/Staff/Fidget
+  def completion_message(print_label, quantity)
+    location_name = PickupLocation.find_by(code: pickup_location)&.name || pickup_location
+    <<~TEXT.strip
+      Hello,
 
-    info = Status.find_by!(code: 'information_requested')
-    update_columns(
-      status_id: info.id,
-      information_requested_at: Time.current,
-      last_quote_reminder_sent_at: nil
-    )
+      Your #{print_label} is complete and ready for pickup at #{location_name}.
+      The total cost is $#{format('%.2f', estimated_cost_for(quantity))}.
 
-    msg = conversation.messages.create!(
-      body: <<~EOS.strip,
-        Hello,
-
-        The estimated cost for this order is $#{format('%.2f', slicer_cost)}.
-        If that sounds ok, let us know and we’ll add you to the queue.
-
-        Thank you
-      EOS
-      author:          Current.staff_user,
-      staff_note_only: false
-    )
-
-    JobMailer.notify_patron(msg).deliver_later
+      Thank you for using our service!
+    TEXT
   end
 
-  # When actual_weight is first set, finalize & notify
-  # - Patron: compute actual cost from weight
-  # - Assistive/Staff/Fidget: force $0.00
-  def finalize_and_notify_if_actual_weight_set
-    return if automations_suppressed?
-    return unless conversation
-
-    ready_status = Status.find_by!(code: 'ready_for_pickup')
-    cost         = free_category? ? 0.00 : estimated_cost_for(actual_weight)
-
-    update_columns(
-      completion_date: (completion_date.presence || Date.current),
-      actual_cost:     cost,
-      status_id:       ready_status.id,
-      finished_by_id:  finished_by_id || Current.staff_user&.id,
-      finished_at:     finished_at || Time.current
-    )
-
-    location_name = PickupLocation.find_by(code: pickup_location)&.name || pickup_location
-
-    msg = conversation.messages.create!(
-      body: <<~EOS.strip,
-        Hello,
-
-        Your print is complete and ready for pickup at #{location_name}.
-        The total cost is $#{format('%.2f', cost)}.
-
-        Thank you for using our service!
-      EOS
-      author:          Current.staff_user,
-      staff_note_only: false
-    )
-
-    JobMailer.notify_patron(msg).deliver_later
-  end
-
-  # When resin_volume_ml is first set (resin prints), finalize & notify
-  # - Patron: compute actual cost from resin volume
-  # - Assistive/Staff/Fidget: force $0.00
-  def finalize_and_notify_if_resin_volume_set
-    return if automations_suppressed?
-    return unless conversation
-    return unless resin_print?
-
-    ready_status = Status.find_by!(code: 'ready_for_pickup')
-    cost         = free_category? ? 0.00 : estimated_cost_for(resin_volume_ml)
-
-    update_columns(
-      completion_date: (completion_date.presence || Date.current),
-      actual_cost:     cost,
-      status_id:       ready_status.id,
-      finished_by_id:  finished_by_id || Current.staff_user&.id,
-      finished_at:     finished_at || Time.current
-    )
-
-    location_name = PickupLocation.find_by(code: pickup_location)&.name || pickup_location
-
-    msg = conversation.messages.create!(
-      body: <<~EOS.strip,
-        Hello,
-
-        Your resin print is complete and ready for pickup at #{location_name}.
-        The total cost is $#{format('%.2f', cost)}.
-
-        Thank you for using our service!
-      EOS
-      author:          Current.staff_user,
-      staff_note_only: false
-    )
-
-    JobMailer.notify_patron(msg).deliver_later
+  def send_update_message(kind, body)
+    case kind
+    when "quote"
+      update_columns(status_id: Status.find_by!(code: "information_requested").id,
+        information_requested_at: Time.current, last_quote_reminder_sent_at: nil)
+    when "completion", "resin_completion"
+      material = kind == "completion" ? actual_weight : resin_volume_ml
+      update_columns(status_id: Status.find_by!(code: "ready_for_pickup").id,
+        completion_date: completion_date.presence || Date.current, actual_cost: estimated_cost_for(material),
+        finished_by_id: finished_by_id || Current.staff_user&.id, finished_at: finished_at || Time.current)
+    end
+    super
   end
 end

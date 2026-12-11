@@ -27,6 +27,7 @@ Rails.application.routes.draw do
         post :bulk_destroy
       end
       member do
+        post :preview_messages
         get :conversation
         post 'conversation', to: 'jobs#create_message', as: nil
         get :files
