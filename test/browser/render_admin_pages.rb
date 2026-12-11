@@ -76,7 +76,7 @@ class AdminBrowserPagesTest < ActionDispatch::IntegrationTest
       category: Category.find_by!(name: "Assistive"), weight_grams: 24,
       notes: "Synthetic example for reviewing grip shape. Confirm dimensions before preparing a print.")
     second_model.model_file.attach(io: StringIO.new(SYNTHETIC_STL), filename: "example-page-turner.stl", content_type: "model/stl")
-    legacy_category = Category.create!(name: "Patron", position: 99)
+    legacy_category = legacy_duplicate_category("Patron")
     legacy_model = PrintableModel.create!(name: "Workshop hook", code: "example-workshop-hook",
       category: legacy_category, weight_grams: 14, notes: "Synthetic staff-only model for reviewing legacy library collections.")
     legacy_model.model_file.attach(io: StringIO.new(SYNTHETIC_STL), filename: "example-workshop-hook.stl", content_type: "model/stl")

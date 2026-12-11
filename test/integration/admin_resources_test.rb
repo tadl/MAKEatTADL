@@ -163,6 +163,92 @@ class AdminResourcesTest < ActionDispatch::IntegrationTest
     assert_equal "Original message", message.body
   end
 
+  test "workflow identifiers are protected even before their first job" do
+    @staff.update!(admin: true)
+    sign_in_staff(@staff)
+    [["statuses", ensure_status("pending"), :code], ["statuses", ensure_status("archived"), :code],
+     ["categories", ensure_category("Patron"), :name], ["categories", ensure_category("Staff"), :name],
+     ["print_types", ensure_print_type("fdm"), :code]].each do |resource, record, field|
+      path = admin_resource_path(resource: resource, id: record.id)
+      original = record[field]
+      get edit_admin_resource_path(resource: resource, id: record.id)
+      assert_select "input[name='record[#{field}]'][readonly][value=?]", original
+      patch path, params: { record: { field => "changed" } }
+      assert_response :unprocessable_content
+      assert_equal original, record.reload[field]
+      delete path
+      assert_redirected_to path
+      assert record.class.exists?(record.id)
+    end
+
+    pending = ensure_status("pending")
+    patch admin_resource_path(resource: "statuses", id: pending.id), params: { record: { code: "pending", name: "New requests" } }
+    assert_response :redirect
+    assert_equal "New requests", pending.reload.name
+    assert_equal "pending", pending.code
+  end
+
+  test "category creation rejects new duplicates but existing duplicates can still be reordered" do
+    @staff.update!(admin: true)
+    sign_in_staff(@staff)
+    duplicate = legacy_duplicate_category("Patron")
+    assert_no_difference "Category.count" do
+      post admin_resources_path(resource: "categories"), params: { record: { name: " patron " } }
+    end
+    assert_response :unprocessable_content
+    patch admin_resource_path(resource: "categories", id: duplicate.id), params: { record: { name: "Patron", position: 7 } }
+    assert_response :redirect
+    assert_equal 7, duplicate.reload.position
+  end
+
+  test "category deletion never cascades into the library" do
+    @staff.update!(admin: true)
+    sign_in_staff(@staff)
+    category = ensure_category("Custom")
+    model = PrintableModel.create!(name: "Example", code: "example", category: category)
+    path = admin_resource_path(resource: "categories", id: category.id)
+    delete path
+    assert_redirected_to path
+    assert Category.exists?(category.id)
+    assert PrintableModel.exists?(model.id)
+    model.update!(category: ensure_category("Staff"))
+    delete path
+    assert_redirected_to admin_resources_path(resource: "categories")
+    assert_not Category.exists?(category.id)
+  end
+
+  test "codes stored on jobs and printers cannot be orphaned by a lookup change" do
+    location = ensure_pickup_location
+    color = FilamentColor.create!(code: "example", name: "Example")
+    type = ensure_print_type("custom")
+    Printer.create!(name: "Test printer", print_type: type, pickup_location: location)
+    create_print_job(attrs: { filament_color: color.code, pickup_location: location.code })
+
+    [location, color, type].each do |record|
+      assert_not record.update(code: "changed")
+      assert record.errors[:code].present?
+      assert_not record.reload.destroy
+      assert record.reload.update(active: false)
+    end
+  end
+
+  test "failed location updates roll back both removed and reassigned printers" do
+    @staff.update!(admin: true)
+    sign_in_staff(@staff)
+    location = ensure_pickup_location
+    other = ensure_pickup_location(code: "other", name: "Example branch")
+    original = Printer.create!(name: "Original", pickup_location: location)
+    moved = Printer.create!(name: "Moved", pickup_location: other)
+    path = admin_resource_path(resource: "pickup_locations", id: location.id)
+    patch path, params: { record: { code: other.code, printer_ids: ["", moved.id] } }
+    assert_response :unprocessable_content
+    assert_equal location.id, original.reload.pickup_location_id
+    assert_equal other.id, moved.reload.pickup_location_id
+    patch path, params: { record: { printer_ids: [original.id, moved.id] } }
+    assert_redirected_to path
+    assert_equal location.id, moved.reload.pickup_location_id
+  end
+
   test "bulk delete rolls all changes back when one record is still referenced" do
     @staff.update!(admin: true)
     sign_in_staff(@staff)

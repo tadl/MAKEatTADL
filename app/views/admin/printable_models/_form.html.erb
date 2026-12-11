@@ -5,9 +5,16 @@
     <div class="admin-form-grid">
       <div class="admin-field"><%= form.label :name, class: "admin-label" %><%= form.text_field :name, required: true, class: "admin-input" %></div>
       <div class="admin-field"><%= form.label :code, class: "admin-label" %><%= form.text_field :code, class: "admin-input" %><p class="admin-muted">Unique identifier. Generated from the name when left blank.</p></div>
-      <div class="admin-field"><%= form.label :category_id, "Collection", class: "admin-label" %><%= form.select :category_id, options_for_select(library_collection_options, selected_library_category_id), { include_blank: false }, class: "admin-input" %><p class="admin-muted">Staff library is for staff reuse. Choosing Assistive or Fidget also makes the model available on that public request form.</p></div>
+      <div class="admin-field">
+        <%= form.label :category_id, "Collection", class: "admin-label" %>
+        <% selected = selected_library_category_id %>
+        <%= form.select :category_id, options_for_select(library_collection_options, selected), { include_blank: selected ? false : "Choose a collection" }, required: selected.nil?, class: "admin-input" %>
+        <% unless selected %><p class="admin-muted">The Staff category is missing. Restore it before saving a staff-only model.</p><% end %>
+        <p class="admin-muted">Staff library is for staff reuse. Choosing Assistive or Fidget also makes the model available on that public request form.</p>
+      </div>
       <div class="admin-field"><%= form.label :weight_grams, "Default weight per copy (g)", class: "admin-label" %><%= form.number_field :weight_grams, min: 0, class: "admin-input" %></div>
-      <div class="admin-field sm:col-span-2"><%= form.label :notes, "Printing notes", class: "admin-label" %><%= form.text_area :notes, rows: 8, class: "admin-input", placeholder: "Successful settings, material, preparation, source, and reuse permissions…" %><p class="admin-muted">Keep these notes about printing the design. Patron details, request notes, and conversation messages are not copied here.</p></div>
+      <div class="admin-field sm:col-span-2"><%= form.label :notes, "Printing notes", class: "admin-label" %><%= form.text_area :notes, rows: 8, class: "admin-input", placeholder: "Successful settings, material, preparation, source, and reuse permissions…" %><p class="admin-muted">Only staff can see these notes. Patron details, request notes, and conversation messages are not copied here.</p></div>
+      <div class="admin-field sm:col-span-2"><%= form.label :public_description, "Public description", class: "admin-label" %><%= form.text_area :public_description, rows: 3, class: "admin-input" %><p class="admin-muted">Shown to patrons only when this model is in Assistive or Fidget.</p></div>
       <div class="admin-field">
         <%= form.label :model_file, "Model file", class: "admin-label" %>
         <%= form.file_field :model_file, accept: ".stl,.3mf", class: "admin-input" %>

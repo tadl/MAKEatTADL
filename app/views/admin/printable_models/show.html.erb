@@ -23,6 +23,10 @@
     <h2>Printing notes</h2>
     <dl class="mb-5 space-y-4"><div><dt class="admin-muted">Default weight per copy</dt><dd class="mt-1 text-sm font-medium"><%= @model.weight_grams.present? ? "#{@model.weight_grams} g" : "Not recorded" %></dd></div></dl>
     <div class="whitespace-pre-wrap text-sm leading-7 text-slate-600"><%= @model.notes.presence || "No notes recorded." %></div>
+    <% if @model.public_description.present? %>
+      <h2 class="mt-6">Public description</h2>
+      <div class="whitespace-pre-wrap text-sm leading-7 text-slate-600"><%= @model.public_description %></div>
+    <% end %>
     <% if can?(:destroy, @model) %><div class="mt-7 border-t border-slate-100 pt-5"><%= button_to "Delete model", admin_printable_model_path(@model), method: :delete, class: "admin-btn admin-btn-danger", data: { turbo_confirm: "Delete this model? This cannot be undone." } %></div><% end %>
   </section>
 </div>

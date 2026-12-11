@@ -3,7 +3,7 @@
   <div class="admin-actions">
     <% unless resource_definition[:readonly] %>
       <% if can?(:update, @record) %><%= link_to "Edit record", edit_admin_resource_path(resource: resource_key, id: @record.id), class: "admin-btn admin-btn-primary" %><% end %>
-      <% if can?(:destroy, @record) %><%= button_to "Delete", admin_resource_path(resource: resource_key, id: @record.id), method: :delete, class: "admin-btn admin-btn-danger", data: { turbo_confirm: "Delete this record? Associated records may also be removed. This cannot be undone." } %><% end %>
+      <% if can?(:destroy, @record) && !@record.try(:identifier_locked?) %><%= button_to "Delete", admin_resource_path(resource: resource_key, id: @record.id), method: :delete, class: "admin-btn admin-btn-danger", data: { turbo_confirm: "Delete this record? Associated records may also be removed. This cannot be undone." } %><% end %>
     <% end %>
   </div>
 </div>

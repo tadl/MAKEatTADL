@@ -36,7 +36,7 @@ class Admin::ResourcesController < Admin::BaseController
 
   def create
     authorize_creation!
-    @record = resource_model.new(resource_params)
+    @record = resource_model.new
     persist_record(:new)
   end
 
@@ -46,7 +46,6 @@ class Admin::ResourcesController < Admin::BaseController
 
   def update
     authorize_modification! :update
-    @record.assign_attributes(resource_params)
     persist_record(:edit)
   end
 
@@ -120,11 +119,14 @@ class Admin::ResourcesController < Admin::BaseController
   end
 
   def persist_record(template)
-    if resource_key == "messages" && !%w[Patron StaffUser].include?(@record.author_type)
+    attributes = resource_params
+    if resource_key == "messages" && !%w[Patron StaffUser].include?(attributes.fetch(:author_type, @record.author_type))
       @record.errors.add(:author_type, "must be Patron or StaffUser")
       return render template, status: :unprocessable_content
     end
-    if @record.save
+    # update wraps assignment in the same transaction as validation and save.
+    # In particular, assigning printer_ids can move printers immediately.
+    if @record.update(attributes)
       redirect_to admin_resource_path(resource: resource_key, id: @record.id), notice: "Changes saved."
     else
       render template, status: :unprocessable_content

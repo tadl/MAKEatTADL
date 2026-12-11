@@ -70,7 +70,7 @@ class AdminModelLibraryTest < ActionDispatch::IntegrationTest
   end
 
   test "collection filters have three distinct choices and group legacy patron models into staff library" do
-    duplicate_patron = Category.create!(name: "Patron")
+    duplicate_patron = legacy_duplicate_category("Patron")
     legacy = PrintableModel.create!(name: "Legacy Staff Design", code: "legacy-staff-design", category: duplicate_patron)
     assistive = PrintableModel.create!(name: "Assistive Design", code: "assistive-design", category: ensure_category("Assistive"))
     fidget = PrintableModel.create!(name: "Fidget Design", code: "fidget-design", category: ensure_category("Fidget"))
@@ -94,8 +94,8 @@ class AdminModelLibraryTest < ActionDispatch::IntegrationTest
 
   test "new model defaults to staff library and form excludes duplicate or unrelated categories" do
     @staff.update!(admin: true)
-    duplicate_staff = Category.create!(name: "Staff")
-    Category.create!(name: "Patron")
+    duplicate_staff = legacy_duplicate_category("Staff")
+    legacy_duplicate_category("Patron")
     sign_in_staff(@staff)
 
     get new_admin_printable_model_path
@@ -114,10 +114,50 @@ class AdminModelLibraryTest < ActionDispatch::IntegrationTest
     assert_equal "Staff", saved.category.name
   end
 
+  test "missing Staff category cannot silently select a public collection" do
+    @staff.update!(admin: true)
+    sign_in_staff(@staff)
+    Category.where(name: "Staff").delete_all # Simulate a legacy installation missing the required lookup.
+    get new_admin_printable_model_path
+    assert_response :success
+    assert_select "select[name='printable_model[category_id]'][required] option:first-child[value='']", text: "Choose a collection"
+    assert_select "select[name='printable_model[category_id]'] option[selected]", count: 0
+    assert_no_difference "PrintableModel.count" do
+      post admin_printable_models_path, params: { printable_model: { name: "Private design" } }
+    end
+    assert_response :unprocessable_content
+  end
+
+  test "promoting a staff model publishes only the separate public description" do
+    @staff.update!(admin: true)
+    sign_in_staff(@staff)
+    @model.update!(category: ensure_category("Staff"))
+    patch admin_printable_model_path(@model), params: { printable_model: { category_id: ensure_category("Assistive").id } }
+    assert_response :redirect
+    get submit_assistive_path
+    assert_response :success
+    assert_includes response.body, @model.name
+    assert_not_includes response.body, @model.notes
+
+    patch admin_printable_model_path(@model), params: { printable_model: {
+      category_id: ensure_category("Fidget").id, public_description: "A pocket-sized design"
+    } }
+    assert_response :redirect
+    get submit_fidget_path
+    assert_response :success
+    assert_includes response.body, "A pocket-sized design"
+    assert_not_includes response.body, @model.notes
+    get admin_printable_model_path(@model)
+    assert_includes response.body, "A pocket-sized design"
+    assert_includes response.body, @model.notes
+    get admin_printable_models_path(q: "pocket-sized")
+    assert_includes response.body, @model.name
+  end
+
   test "only canonical staff assistive or fidget categories can be selected on writes" do
     @staff.update!(admin: true)
     sign_in_staff(@staff)
-    duplicate_staff = Category.create!(name: "Staff")
+    duplicate_staff = legacy_duplicate_category("Staff")
 
     [@model.category_id, duplicate_staff.id, 999_999_999].each do |category_id|
       assert_no_difference "PrintableModel.count" do

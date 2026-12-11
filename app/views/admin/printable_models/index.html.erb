@@ -7,7 +7,7 @@
 </div>
 <%= form_with url: admin_printable_models_path, method: :get, class: "mb-6 flex flex-wrap items-end gap-3" do %>
   <%= hidden_field_tag :per_page, @per_page %>
-  <div class="min-w-48 flex-1"><%= label_tag :q, "Search models", class: "admin-label" %><%= search_field_tag :q, params[:q], placeholder: "Search names, codes, and notes…", class: "admin-input" %></div>
+  <div class="min-w-48 flex-1"><%= label_tag :q, "Search models", class: "admin-label" %><%= search_field_tag :q, params[:q], placeholder: "Search names, codes, notes, and descriptions…", class: "admin-input" %></div>
   <div class="min-w-40"><%= label_tag :collection, "Collection", class: "admin-label" %><%= select_tag :collection, options_for_select(library_collection_filters, params[:collection]), include_blank: "All collections", class: "admin-input" %></div>
   <%= submit_tag "Search", class: "admin-btn" %>
 <% end %>

@@ -13,6 +13,12 @@ module Admin::ResourcesHelper
 
   def admin_resource_field(form, field, print_types: nil)
     klass = { class: "admin-input" }
+    if @record.persisted? && @record.respond_to?(:identifier_field) && field == @record.identifier_field && @record.identifier_locked?
+      return safe_join([
+        form.text_field(field, **klass, value: @record.attribute_in_database(field), readonly: true),
+        tag.p("This identifier is in use and cannot be changed.", class: "admin-muted")
+      ])
+    end
     case field
     when :pickup_location_id
       form.collection_select(field, PickupLocation.reorder(Arel.sql("LOWER(name) ASC")), :id, :name, { include_blank: true }, klass)

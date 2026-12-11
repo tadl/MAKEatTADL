@@ -24,7 +24,7 @@
             <th><span class="sr-only">Open record</span></th>
           </tr></thead>
           <tbody><% @records.each do |record| %><tr>
-            <% if can?(:destroy, resource_definition[:model]) && !resource_definition[:readonly] %><td data-row-link-ignore><%= check_box_tag "ids[]", record.id, false, "aria-label": "Select record #{record.id}", data: { bulk_selection_target: "item" } %></td><% end %>
+            <% if can?(:destroy, resource_definition[:model]) && !resource_definition[:readonly] %><td data-row-link-ignore><%= check_box_tag "ids[]", record.id, false, disabled: record.try(:system_lookup?), "aria-label": "Select record #{record.id}", data: { bulk_selection_target: "item" } %></td><% end %>
             <% resource_definition[:columns].each_with_index do |field, index| %><td class="max-w-sm break-words"><% if index.zero? %><%= link_to admin_resource_value(record, field), admin_resource_path(resource: resource_key, id: record.id) %><% else %><%= truncate(admin_resource_value(record, field).to_s, length: 150) %><% end %></td><% end %>
             <td><%= link_to "View", admin_resource_path(resource: resource_key, id: record.id), "aria-label": "View record #{record.id}" %></td>
           </tr><% end %></tbody>

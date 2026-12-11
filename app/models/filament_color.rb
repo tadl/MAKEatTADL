@@ -1,5 +1,7 @@
 # app/models/filament_color.rb
 class FilamentColor < ApplicationRecord
+  include ProtectedLookup
+
   audited
 
   validates :name, :code, presence: true
@@ -17,6 +19,10 @@ class FilamentColor < ApplicationRecord
   scope :active, -> { where(active: true) }
 
   private
+
+  def referenced_by_code?
+    Job.exists?(filament_color: code_in_database)
+  end
 
   def normalize_rgb!
     return if rgb.blank?

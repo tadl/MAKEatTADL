@@ -108,7 +108,7 @@ class Admin::PrintableModelsController < Admin::BaseController
   end
 
   def model_params
-    attributes = params.expect(printable_model: %i[name code category_id position weight_grams notes model_file preview_image])
+    attributes = params.expect(printable_model: %i[name code category_id position weight_grams notes public_description model_file preview_image])
     @invalid_collection = false
     if params[:printable_model].key?(:category_id)
       selected_id = Integer(attributes[:category_id], exception: false)
@@ -155,7 +155,7 @@ class Admin::PrintableModelsController < Admin::BaseController
     scope = PrintableModel.all
     if params[:q].present?
       search = "%#{ActiveRecord::Base.sanitize_sql_like(params[:q].to_s.strip)}%"
-      scope = scope.where("printable_models.name ILIKE :q OR printable_models.code ILIKE :q OR printable_models.notes ILIKE :q", q: search)
+      scope = scope.where("printable_models.name ILIKE :q OR printable_models.code ILIKE :q OR printable_models.notes ILIKE :q OR printable_models.public_description ILIKE :q", q: search)
     end
     case params[:collection].presence
     when "staff"

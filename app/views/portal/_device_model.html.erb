@@ -39,8 +39,8 @@
                           class: 'img-thumbnail' %>
           <% end %>
 
-          <% if pm.notes.present? %>
-            <p class="small text-muted mt-2"><%= pm.notes %></p>
+          <% if pm.public_description.present? %>
+            <p class="small text-muted mt-2"><%= pm.public_description %></p>
           <% end %>
         </div>
       <% end %>
