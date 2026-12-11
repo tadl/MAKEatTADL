@@ -233,10 +233,14 @@
   <!-- New message form -->
   <div class="mt-4">
     <h5>Send us a message</h5>
-    <%= form_with url: job_conversation_path(@job), scope: :message, local: true do |f| %>
+    <%= form_with model: @new_message, url: job_conversation_path(@job), local: true do |f| %>
       <div class="mb-3">
         <%= f.label :body, "Message", class: "form-label" %>
-        <%= f.text_area :body, class: 'form-control', rows: 4, placeholder: 'Type your message…' %>
+        <% if @new_message.errors.any? %>
+          <p id="message-error" class="text-danger" role="alert"><%= @new_message.errors.full_messages.to_sentence %></p>
+        <% end %>
+        <%= f.text_area :body, class: 'form-control', rows: 4, required: true, placeholder: 'Type your message…',
+                        aria: (@new_message.errors.any? ? { invalid: true, describedby: "message-error" } : {}) %>
       </div>
       <%= f.submit 'Send', class: 'btn btn-primary' %>
     <% end %>

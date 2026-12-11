@@ -50,6 +50,11 @@ module TestSupport
       end
     end
 
+    def legacy_duplicate_category(name)
+      # Reproduce duplicates that predate the admin uniqueness validation.
+      Category.find(Category.insert!({ name: name, position: 99 }).rows.first.first)
+    end
+
     def ensure_print_type(code, name: code.to_s.upcase, position: nil)
       PrintType.find_or_create_by!(code: code) do |print_type|
         print_type.name = name
@@ -92,7 +97,8 @@ module TestSupport
     end
 
     def create_patron(email: unique_email("patron"), name: "Test Patron")
-      Patron.create!(email: email, name: name)
+      # Keep existing sessions and links from the previous release covered.
+      Patron.create!(email: email, name: name, access_token: SecureRandom.urlsafe_base64(24), token_sent_at: Time.current)
     end
 
     def create_staff_user(email: unique_email("staff"), name: "Test Staff", admin: false)

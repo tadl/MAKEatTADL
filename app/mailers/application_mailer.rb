@@ -1,5 +1,7 @@
 # app/mailers/application_mailer.rb
 class ApplicationMailer < ActionMailer::Base
+  self.delivery_job = ApplicationMailDeliveryJob
+
   default from:     -> { default_from_address }
   default reply_to: -> { default_reply_to_address }
   layout "mailer"

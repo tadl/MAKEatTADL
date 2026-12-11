@@ -7,6 +7,7 @@ module Admin
 
     def show
       @policy = AutomationPolicy.current
+      @failed_deliveries = ApplicationMailDeliveryJob.failed_count
       load_due_counts
     end
 

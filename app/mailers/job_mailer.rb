@@ -5,8 +5,7 @@ class JobMailer < ApplicationMailer
     @patron       = job.patron
     @conversation = @job.conversation || @job.create_conversation!
 
-    @patron.regenerate_access_token!
-    @url          = job_url(@job, token: @patron.access_token)
+    @url          = job_url(@job, token: PatronAccessToken.issue!(@patron))
 
     reply_address = conversation_reply_address(@conversation)
 
@@ -17,13 +16,15 @@ class JobMailer < ApplicationMailer
   end
 
   def notify_patron(message)
+    # Delivery may happen after staff have reclassified a reply as private.
+    return if message.staff_note_only?
+
     @message      = message
     @conversation = message.conversation
     @job          = @conversation.job
     @patron       = @job.patron
 
-    @patron.regenerate_access_token!
-    @url = job_url(@job, token: @patron.access_token)
+    @url = job_url(@job, token: PatronAccessToken.issue!(@patron))
 
     # use the conversation’s conversation_token for plus‐addressing
     reply_address = conversation_reply_address(@conversation)

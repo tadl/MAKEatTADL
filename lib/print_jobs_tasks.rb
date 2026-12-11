@@ -32,10 +32,7 @@ module PrintJobsTasks
     )
     message
   rescue => error
-    Rails.logger.error(
-      "[nightly] Failed to send #{purpose} email for job ##{job.id}: " \
-      "#{error.class}: #{error.message}"
-    )
+    Rails.logger.error("[nightly] Failed to send #{purpose} for job ##{job.id} (#{error.class})")
     raise
   end
 
@@ -54,8 +51,13 @@ module PrintJobsTasks
           task.invoke
         rescue => error
           failures << [task_name, error]
-          warn "[nightly] #{task_name} failed: #{error.class}: #{error.message}"
+          warn "[nightly] #{task_name} failed: #{error.class}"
         end
+      end
+      begin
+        PatronAccessToken.prune_expired!
+      rescue => error
+        failures << ["expire_access_tokens", error]
       end
     end
 
@@ -115,6 +117,7 @@ module PrintJobsTasks
   def run_rules(rules, preview:)
     schedule = Current.scheduled_automations || ScheduledAutomations.new
     robot = nil
+    failures = 0
 
     puts "#{preview ? 'DRY RUN' : 'LIVE RUN'} for #{schedule.today}"
     rules.each do |rule|
@@ -125,7 +128,11 @@ module PrintJobsTasks
         next
       end
 
-      robot ||= robot_user! unless preview
+      unless preview
+        raise "Outbound mail is disabled. No live automation can run." unless ApplicationMailer.perform_deliveries
+
+        robot ||= robot_user!
+      end
       count = 0
       schedule.due(rule).find_each do |job|
         if preview
@@ -137,8 +144,16 @@ module PrintJobsTasks
           next
         end
         count += 1
+      rescue StandardError => error
+        raise if preview
+
+        # The individual job transaction has rolled back. Continue the batch,
+        # then signal failure so the scheduler alerts an operator.
+        failures += 1
+        warn "[nightly] #{rule} failed for job ##{job.id} (#{error.class})"
       end
       puts "#{preview ? 'Eligible' : 'Completed'}: #{count}"
     end
+    raise "Nightly automation failed for #{failures} job(s)" if failures.positive?
   end
 end

@@ -18,29 +18,22 @@ class PortalController < ApplicationController
   end
 
   def attach_model_files
-    param_key = @job.model_name.param_key.to_sym
-    incoming = [
-      Array(params.dig(param_key, :model_files)),
-      Array(params.dig(:job, :model_files))
-    ].flatten.reject(&:blank?)
-
-    # Split valid/invalid at the controller level (strongest guard for this patch endpoint)
-    valid, invalid = incoming.partition do |f|
-      ext = File.extname(f.original_filename.to_s).downcase
-      cty = (f.content_type || '').downcase
-      ext.in?(%w[.stl .3mf]) && !(ext != '.3mf' && %w[application/zip application/x-zip-compressed multipart/x-zip].include?(cty))
-    end
+    request_fields = params[@job.model_name.param_key] || params[:job]
+    files = request_fields.is_a?(ActionController::Parameters) ? Array(request_fields[:model_files]).reject(&:blank?) : []
+    valid, invalid = files.partition { |file| ModelFilePolicy.valid_upload?(file) }
+    errors = []
+    errors << "Choose at least one model file." if files.empty?
+    errors << "Only nonempty STL and 3MF files can be attached." if invalid.any?
 
     if valid.any?
-      @job.model_files.attach(valid)
-      flash[:notice] = "Attached #{valid.size} model #{'file'.pluralize(valid.size)}."
+      if @job.model_files.attach(valid)
+        flash[:notice] = "Attached #{valid.size} model #{'file'.pluralize(valid.size)}."
+      else
+        errors << "Unable to attach the files. #{@job.errors.full_messages.to_sentence}"
+      end
     end
 
-    if invalid.any?
-      names = invalid.map(&:original_filename).join(', ')
-      flash[:alert] = "Rejected invalid model files: #{names}."
-    end
-
+    flash[:alert] = errors.join(" ") if errors.any?
     redirect_to job_path(@job)
   end
 
@@ -135,9 +128,7 @@ class PortalController < ApplicationController
 
     @job.patron = @patron
 
-    if @job.save
-      JobMailer.job_received(@job).deliver_later
-      seed_notes_as_message(@job)
+    if save_submission
       redirect_to thank_you_path(kind: @type)
     else
       flash.now[:alert] = @job.errors.full_messages.to_sentence
@@ -184,9 +175,7 @@ class PortalController < ApplicationController
 
     @job.patron = @patron
 
-    if @job.save
-      JobMailer.job_received(@job).deliver_later
-      seed_notes_as_message(@job)
+    if save_submission
       redirect_to thank_you_path(kind: 'scan')
     else
       flash.now[:alert] = @job.errors.full_messages.to_sentence
@@ -213,7 +202,7 @@ class PortalController < ApplicationController
 
     @patron = Patron.find_by(email: email)
     rate_limited = magic_link_rate_limited?(email: email)
-    send_magic_link if @patron && !rate_limited
+    PatronMailer.access_link(@patron).deliver_later if @patron && !rate_limited
     redirect_to token_thank_you_path
   end
 
@@ -238,10 +227,7 @@ class PortalController < ApplicationController
   def show
     return if render_magic_link_interstitial(:job)
 
-    @messages = @job.conversation&.messages
-      &.where(staff_note_only: false)
-      &.includes(:author)
-      &.with_attached_images || []
+    load_messages
     @new_message = Message.new
   end
 
@@ -255,18 +241,24 @@ class PortalController < ApplicationController
 
   # Patron posts a message
   def create_message
-    @conversation = @job.conversation || @job.build_conversation
-    @conversation.save if @conversation.new_record?
-
-    @conversation.messages.create!(
-      body:   params.dig(:message, :body),
-      author: @patron
-    )
-
-    redirect_to job_path(@job), notice: 'Your message has been sent.'
+    body = params[:message].permit(:body)[:body] if params[:message].is_a?(ActionController::Parameters)
+    @new_message = Message.new(conversation: @job.conversation || @job.build_conversation, body: body, author: @patron)
+    if @new_message.save
+      redirect_to job_path(@job), notice: "Your message has been sent."
+    else
+      load_messages
+      render :show, status: :unprocessable_content
+    end
   end
 
   private
+
+  def load_messages
+    @messages = @job.conversation&.messages
+      &.where(staff_note_only: false)
+      &.includes(:author)
+      &.with_attached_images || []
+  end
 
   def scanning_available?
     return @scanning_available if defined?(@scanning_available)
@@ -308,12 +300,6 @@ class PortalController < ApplicationController
     patron if patron.persisted?
   end
 
-  # DRY: regenerate token & send magic link
-  def send_magic_link
-    @patron.regenerate_access_token!
-    PatronMailer.access_link(@patron).deliver_later
-  end
-
   def magic_link_rate_limited?(email:)
     ip_key = "magic-link:ip:#{request.remote_ip}"
     email_key = "magic-link:email:#{email}"
@@ -325,7 +311,7 @@ class PortalController < ApplicationController
     Rails.cache.write(ip_key, ip_count + 1, expires_in: 15.minutes)
     Rails.cache.write(email_key, email_count + 1, expires_in: 15.minutes)
 
-    Rails.logger.warn("Magic link rate limited for #{email} from #{request.remote_ip}") if limited
+    Rails.logger.warn("Magic link request rate limited") if limited
     limited
   end
 
@@ -338,22 +324,23 @@ class PortalController < ApplicationController
     )
   end
 
-  def seed_notes_as_message(job)
-    return if job.notes.blank?
+  def save_submission
+    Job.transaction do
+      next false unless @job.save
 
-    job.conversation.messages.create!(
-      body:   job.notes,
-      author: job.patron
-    )
+      if @job.notes.present?
+        @job.conversation.messages.create!(body: @job.notes, author: @job.patron)
+      end
+      JobMailer.job_received(@job).deliver_later
+      true
+    end
   end
 
   # Load or authenticate the patron, handling ?token=… for both dashboard and show
   def load_patron
     if request.get? && params[:token].present?
-      @patron = Patron.find_by(access_token: params[:token])
-      unless @patron&.token_valid?
-        return redirect_to login_path
-      end
+      @patron = Patron.for_access_token(params[:token])
+      return redirect_to login_path unless @patron
 
     elsif cookies.encrypted[:patron_id].present?
       # cookie-only flow
@@ -386,9 +373,9 @@ class PortalController < ApplicationController
   end
 
   def consume_magic_link!(kind)
-    token = params[:token].to_s
-    patron = Patron.find_by(access_token: token)
-    return redirect_to login_path unless patron&.token_valid?
+    token = params[:token]
+    patron = Patron.for_access_token(token)
+    return redirect_to login_path unless patron
 
     if kind == :job
       job = patron.jobs.find_by(id: params[:id])

@@ -29,7 +29,7 @@ class ScanningAvailabilityTest < ActionDispatch::IntegrationTest
     assert_select "select[name='job[pickup_location]'] option[value='#{@location.code}']"
 
     assert_difference "ScanJob.count", 1 do
-      assert_enqueued_jobs 1, only: ActionMailer::MailDeliveryJob do
+      assert_enqueued_jobs 1, only: ApplicationMailer.delivery_job do
         post create_scan_job_path, params: scan_params
       end
     end

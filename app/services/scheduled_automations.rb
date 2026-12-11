@@ -13,13 +13,15 @@ class ScheduledAutomations
   end
 
   def due(rule)
-    case rule
+    scope = case rule
     when :quote_reminder then quote_reminders
     when :auto_cancel then cancellations
     when :pickup_reminder then pickup_reminders
     when :auto_abandon then abandonments
     else raise ArgumentError, "Unknown scheduled rule: #{rule.inspect}"
     end
+    # Historical mixed edits can leave a picked-up job in a waiting status.
+    scope.where(pickup_date: nil)
   end
 
   private

@@ -9,6 +9,16 @@ class AdminAutomationsTest < ActionDispatch::IntegrationTest
     assert_requires_login
   end
 
+  test "admins see a count of failed mail without exposing provider details" do
+    sign_in_staff(create_staff_user(admin: true))
+    job = SolidQueue::Job.create!(class_name: "ApplicationMailDeliveryJob", queue_name: "default", arguments: {})
+    SolidQueue::FailedExecution.create!(job: job, error: { message: "Synthetic provider details" })
+    get admin_automations_path
+    assert_response :success
+    assert_select '[role="alert"]', text: /1 email delivery failed/
+    assert_not_includes response.body, "Synthetic provider details"
+  end
+
   test "ordinary staff can read the workflow guide but cannot inspect, preview or change admin settings" do
     policy = AutomationPolicy.for_update!
     policy.update!(quote_reminder_enabled: false, auto_abandon_days: 42)

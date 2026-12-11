@@ -6,6 +6,12 @@
 </div>
 
 <%= render "admin/shared/errors", record: @policy %>
+<% if @failed_deliveries.to_i.positive? %>
+  <p role="alert" class="admin-card mb-5">
+    <strong><%= pluralize(@failed_deliveries, "email delivery") %> failed.</strong>
+    Check the mail queue and provider history before retrying to avoid duplicate messages.
+  </p>
+<% end %>
 <% if @preview %>
   <p role="status" class="mb-5 rounded-lg border border-brand-100 bg-brand-50 p-4 text-brand-800">Unsaved preview. The counts below use today’s jobs and your proposed rules. Message examples use fictional job details.</p>
 <% end %>

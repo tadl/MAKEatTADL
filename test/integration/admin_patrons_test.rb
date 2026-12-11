@@ -27,12 +27,11 @@ class AdminPatronsTest < ActionDispatch::IntegrationTest
     assert_select "a[href='#{merge_admin_patron_path(patron)}']", count: 0
   end
 
-  test "staff can change contact details without changing tokens or job ownership" do
+  test "email changes revoke old links and cannot set tokens or change job ownership" do
     patron = create_patron
     other_patron = create_patron
     job = create_print_job(patron: other_patron)
-    token = patron.access_token
-    timestamp = patron.token_sent_at
+    token = PatronAccessToken.issue!(patron)
 
     patch admin_patron_path(patron), params: { patron: {
       name: "Updated Name", email: " UPDATED@example.org ",
@@ -44,8 +43,9 @@ class AdminPatronsTest < ActionDispatch::IntegrationTest
     patron.reload
     assert_equal "Updated Name", patron.name
     assert_equal "updated@example.org", patron.email
-    assert_equal token, patron.access_token
-    assert_equal timestamp, patron.token_sent_at
+    assert_nil patron.access_token
+    assert_nil patron.token_sent_at
+    assert_nil Patron.for_access_token(token)
     assert_equal other_patron.id, job.reload.patron_id
   end
 
@@ -57,6 +57,21 @@ class AdminPatronsTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_content
     assert_select "[role='alert']", text: /Email must look like/
     assert_not_equal "invalid", patron.reload.email
+  end
+
+  test "name edits cannot replace credentials or revoke a working link" do
+    patron = create_patron
+    legacy = patron.access_token
+    timestamp = patron.token_sent_at
+    token = PatronAccessToken.issue!(patron)
+    patch admin_patron_path(patron), params: { patron: {
+      name: "Updated Name", access_token: "replacement-token", token_sent_at: 20.years.from_now
+    } }
+
+    assert_redirected_to admin_patron_path(patron)
+    assert_equal legacy, patron.reload.access_token
+    assert_equal timestamp, patron.token_sent_at
+    assert_equal patron, Patron.for_access_token(token)
   end
 
   test "malformed patron parameter roots return bad request" do

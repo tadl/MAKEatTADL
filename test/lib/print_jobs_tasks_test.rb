@@ -336,6 +336,49 @@ class PrintJobsTasksTest < ActiveSupport::TestCase
     assert_match "send_pickup_reminders (RuntimeError)", error.message
   end
 
+  test "one failed delivery leaves that job eligible and continues later reminders and cancellations" do
+    create_staff_user(email: StaffUser::AUTOMATION_EMAIL)
+    first = info_job_waiting(9)
+    second = info_job_waiting(9)
+    overdue = info_job_waiting(16)
+    interceptor = Object.new
+    def interceptor.delivering_email(_mail)
+      return if @failed
+
+      @failed = true
+      raise IOError, "Synthetic failure"
+    end
+    ActionMailer::Base.register_interceptor(interceptor)
+    assert_emails 2 do
+      assert_raises(RuntimeError) { run_task("info_requests_nudge_and_cancel") }
+    end
+    assert_nil first.reload.last_quote_reminder_sent_at
+    assert_empty first.conversation.messages
+    assert_not_nil second.reload.last_quote_reminder_sent_at
+    assert_equal "cancelled", overdue.reload.status.code
+  ensure
+    ActionMailer::Base.unregister_interceptor(interceptor) if interceptor
+  end
+
+  test "previews work but live rules cannot claim a disabled delivery succeeded" do
+    original = ApplicationMailer.perform_deliveries
+    job = info_job_waiting(9)
+    ApplicationMailer.perform_deliveries = false
+    assert_includes run_task("info_requests_preview"), "Job ##{job.id}"
+    assert_raises(RuntimeError) { run_task("info_requests_nudge_and_cancel") }
+    assert_nil job.reload.last_quote_reminder_sent_at
+  ensure
+    ApplicationMailer.perform_deliveries = original
+  end
+
+  test "old inconsistent pickup records never get reminders or abandonment" do
+    job = create_print_job(status_code: "ready_for_pickup", attrs: { completion_date: 10.days.ago.to_date })
+    job.update_column(:pickup_date, Date.yesterday)
+    assert_not @schedule.due(:pickup_reminder).exists?(job.id)
+    job.update_column(:completion_date, 40.days.ago.to_date)
+    assert_not @schedule.due(:auto_abandon).exists?(job.id)
+  end
+
   private
 
   def info_job_waiting(days)

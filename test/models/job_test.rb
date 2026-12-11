@@ -74,7 +74,7 @@ class JobTest < ActiveSupport::TestCase
 
     Current.staff_user = staff
     assert_no_difference -> { ActionMailer::Base.deliveries.size } do
-      assert_enqueued_jobs 1, only: ActionMailer::MailDeliveryJob do
+      assert_enqueued_jobs 1, only: ApplicationMailer.delivery_job do
         job.update!(status: Status.find_by!(code: "cancelled"))
       end
     end

@@ -41,7 +41,10 @@ Rails.application.configure do
   # Log level (info by default; set RAILS_LOG_LEVEL env to override).
   config.log_level = ENV.fetch("RAILS_LOG_LEVEL", "info")
 
-  # Action Mailer: don't raise on bad addresses, but build links with the right host/proto.
+  # One primary database makes queued mail and its originating write atomic.
+  config.active_job.queue_adapter = :solid_queue
+  config.solid_queue.preserve_finished_jobs = false
+  config.action_mailer.raise_delivery_errors = true
   config.action_mailer.perform_caching = false
   config.action_mailer.default_url_options = {
     host:     ENV.fetch("APP_HOST",     "make.tadl.org"),

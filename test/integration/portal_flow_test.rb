@@ -1,6 +1,85 @@
 require "test_helper"
 
 class PortalFlowTest < ActionDispatch::IntegrationTest
+  test "receipt, reply and login emails each have an independent single-use link" do
+    patron = Patron.create!(email: unique_email("recipient"))
+    job = create_print_job(patron: patron)
+    message = job.conversation.messages.create!(body: "Ready to collect.", author: create_staff_user)
+    receipt, reply, login = [
+      JobMailer.job_received(job), JobMailer.notify_patron(message), PatronMailer.access_link(patron)
+    ].map { |mail| mail.text_part.decoded[/[?]token=([\w-]+)/, 1] }
+
+    assert_equal 3, [receipt, reply, login].compact.uniq.size
+    [reply, receipt].each do |token|
+      get job_path(job, token: token)
+      assert_response :success
+      post consume_job_token_job_path(job), params: { token: token }
+      assert_redirected_to job_path(job)
+      post consume_job_token_job_path(job), params: { token: token }
+      assert_redirected_to login_path
+    end
+    post consume_dashboard_token_path, params: { token: login }
+    assert_redirected_to dashboard_path
+    assert_empty patron.patron_access_tokens
+  end
+
+  test "wrong job does not spend the link and signing out revokes unused credentials" do
+    job = create_print_job
+    patron = job.patron
+    token = PatronAccessToken.issue!(patron)
+    unused = PatronAccessToken.issue!(patron)
+    post consume_job_token_job_path(create_print_job), params: { token: token }
+    assert_redirected_to login_path
+    post consume_job_token_job_path(job), params: { token: token }
+    assert_redirected_to job_path(job)
+
+    delete logout_path
+    assert_nil Patron.for_access_token(unused)
+    assert_nil Patron.for_access_token(patron.access_token)
+  end
+
+  test "blank replies return inline errors with the public conversation intact" do
+    job = create_print_job
+    staff = create_staff_user
+    job.conversation.messages.create!(body: "Public update", author: staff)
+    job.conversation.messages.create!(body: "Private note", author: staff, staff_note_only: true)
+    post consume_job_token_job_path(job), params: { token: PatronAccessToken.issue!(job.patron) }
+    assert_no_difference "Message.count" do
+      post job_conversation_path(job), params: { message: { body: "   " } }
+    end
+
+    assert_response :unprocessable_content
+    assert_select "#message-error[role=alert]", text: /can't be blank/
+    assert_select 'textarea[name="message[body]"][required][aria-invalid=true]'
+    assert_includes response.body, "Public update"
+    assert_not_includes response.body, "Private note"
+  end
+
+  test "failed attachment persistence never reports success" do
+    job = create_print_job
+    post consume_job_token_job_path(job), params: { token: PatronAccessToken.issue!(job.patron) }
+    job.update_column(:url, "invalid model url")
+    assert_no_difference "ActiveStorage::Attachment.count" do
+      patch attach_model_files_job_path(job), params: { print_job: { model_files: [model_upload] } }
+    end
+    assert_redirected_to job_path(job)
+    assert_nil flash[:notice]
+    assert_match "Unable to attach", flash[:alert]
+  end
+
+  test "empty and malformed uploads never produce a success notice" do
+    job = create_print_job
+    post consume_job_token_job_path(job), params: { token: PatronAccessToken.issue!(job.patron) }
+
+    [[], ["invalid"], [model_upload(content_type: "application/zip")]].each do |files|
+      patch attach_model_files_job_path(job), params: { job: { model_files: files } }
+      assert_redirected_to job_path(job)
+      assert_nil flash[:notice]
+      assert_predicate flash[:alert], :present?
+    end
+    assert_empty job.reload.model_files
+  end
+
   test "patron job details do not link legacy URLs with executable schemes" do
     patron = create_patron
     job = create_print_job(patron: patron)
@@ -139,7 +218,7 @@ class PortalFlowTest < ActionDispatch::IntegrationTest
   test "magic link requests enqueue a mail for known patrons" do
     patron = create_patron
 
-    assert_enqueued_jobs 1, only: ActionMailer::MailDeliveryJob do
+    assert_enqueued_jobs 1, only: ApplicationMailer.delivery_job do
       post send_login_path, params: { patron: { email: patron.email } }
     end
 
@@ -227,7 +306,7 @@ class PortalCatalogSelectionTest < ActionDispatch::IntegrationTest
   test "public collections accept their own models with the existing file pricing and status behavior" do
     @public_models.each do |collection, model|
       assert_difference ["PrintJob.count", "Patron.count", "Conversation.count"], 1 do
-        assert_enqueued_jobs 1, only: ActionMailer::MailDeliveryJob do
+        assert_enqueued_jobs 1, only: ApplicationMailer.delivery_job do
           post collection_path(collection), params: request_params(model.id)
         end
       end
@@ -322,7 +401,7 @@ class PortalCatalogSelectionTest < ActionDispatch::IntegrationTest
 
   test "generic patron requests still accept their own model URL without a catalog selection" do
     assert_difference "PrintJob.count", 1 do
-      assert_enqueued_jobs 1, only: ActionMailer::MailDeliveryJob do
+      assert_enqueued_jobs 1, only: ApplicationMailer.delivery_job do
         post create_print_job_path, params: request_params(nil, url: "https://example.org/model.stl")
       end
     end
