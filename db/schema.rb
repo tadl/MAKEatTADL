@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_08_14_170000) do
+ActiveRecord::Schema[7.1].define(version: 2026_12_11_140000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -134,6 +134,11 @@ ActiveRecord::Schema[7.1].define(version: 2026_08_14_170000) do
     t.index ["started_by_id"], name: "index_jobs_on_started_by_id"
     t.index ["status_id"], name: "index_jobs_on_status_id"
     t.check_constraint "origin::text = ANY (ARRAY['print'::character varying, 'scan'::character varying]::text[])", name: "jobs_origin_check"
+  end
+
+  create_table "mailgun_deliveries", id: { type: :string, limit: 64 }, force: :cascade do |t|
+    t.datetime "expires_at", null: false
+    t.index ["expires_at"], name: "index_mailgun_deliveries_on_expires_at"
   end
 
   create_table "messages", force: :cascade do |t|

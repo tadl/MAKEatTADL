@@ -23,7 +23,7 @@ class InboundController < ActionController::API
     cleaned     = EmailReplyParser.parse_reply(raw_body)
 
     # 1) extract conversation token
-    token = recipient[/\Amake\+([^@]+)@/, 1]
+    token = recipient.to_s[/\Amake\+([^@]+)@/, 1]
     return head :bad_request unless token
 
     # 2) find the conversation
@@ -42,11 +42,9 @@ class InboundController < ActionController::API
       return head :unauthorized
     end
 
-    # 5) build the inbound message
-    conversation.messages.create!(
-      body:        cleaned,
-      author:      patron
-    )
+    MailgunDelivery.record_once!(timestamp: params[:timestamp], token: params[:token]) do
+      conversation.messages.create!(body: cleaned, author: patron)
+    end
 
     head :ok
   end
@@ -63,7 +61,6 @@ class InboundController < ActionController::API
     signature = params[:signature].to_s
     return false if timestamp.blank? || token.blank? || signature.blank?
     return false if webhook_timestamp_expired?(timestamp)
-    return false if replayed_mailgun_token?(timestamp, token)
 
     digest = OpenSSL::HMAC.hexdigest("SHA256", webhook_signing_key, "#{timestamp}#{token}")
     ActiveSupport::SecurityUtils.secure_compare(digest, signature)
@@ -76,13 +73,5 @@ class InboundController < ActionController::API
     issued_at < WEBHOOK_TTL.ago || issued_at > 5.minutes.from_now
   rescue
     true
-  end
-
-  def replayed_mailgun_token?(timestamp, token)
-    cache_key = "mailgun:webhook:#{timestamp}:#{token}"
-    return true if Rails.cache.exist?(cache_key)
-
-    Rails.cache.write(cache_key, true, expires_in: 1.day)
-    false
   end
 end
