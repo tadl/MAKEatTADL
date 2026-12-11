@@ -3,7 +3,7 @@ require "csv"
 module Admin
   class JobsController < BaseController
     MESSAGE_IMAGE_TYPES = %w[image/jpeg image/png image/gif image/webp image/heic image/heif image/heic-sequence image/heif-sequence].freeze
-    JOB_LIST_PARAMS = %w[scope status_id category_id type pickup_location q from to sort direction page per_page].freeze
+    JOB_LIST_PARAMS = %w[scope status_id category_id type pickup_location worked_by q from to sort direction page per_page].freeze
 
     before_action :load_job, except: %i[index new create export bulk_destroy]
     helper_method :job_list_filters, :job_list_context
@@ -11,12 +11,15 @@ module Admin
     def index
       authorize! :read, Job
       @jobs = paginate_scope(filtered_jobs.includes(:patron, :status, :category, :assigned_printer))
+      @other_contributors = StaffUser.where(id: JobContribution.select(:staff_user_id))
+        .where.not(id: current_staff_user.id).select(:id, :name).order(:name, :id)
       load_filter_options
     end
 
     def show
       authorize! :read, @job
       @messages = @job.conversation&.messages&.includes(:author)&.last(3) || []
+      @contributors = @job.contributors.select(:id, :name).order(:name, :id)
     end
 
     def new
@@ -188,7 +191,10 @@ module Admin
 
     def destroy_file
       authorize! :files, @job
-      @job.model_files.find(params[:file_id]).purge
+      Job.transaction do
+        @job.model_files.lock.find(params[:file_id]).destroy!
+        @job.record_work_by(current_staff_user)
+      end
       redirect_to files_admin_job_path(@job, **job_list_context), notice: "File deleted.", status: :see_other
     end
 
@@ -267,6 +273,10 @@ module Admin
       end
       scope = scope.where(status_id: params[:status_id]) if params[:status_id].present?
       scope = scope.where(category_id: params[:category_id]) if params[:category_id].present?
+      if params[:worked_by].present?
+        staff_id = params[:worked_by] == "me" ? current_staff_user.id : Integer(params[:worked_by], exception: false)
+        scope = scope.worked_by(staff_id)
+      end
       scope = scope.where(type: params[:type]) if %w[PrintJob ScanJob].include?(params[:type])
       scope = scope.where(pickup_location: params[:pickup_location]) if params[:pickup_location].present?
       if params[:q].present?

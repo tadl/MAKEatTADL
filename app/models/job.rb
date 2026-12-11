@@ -19,6 +19,8 @@ class Job < ApplicationRecord
   # Staff tracking
   belongs_to :started_by,  class_name: 'StaffUser', optional: true
   belongs_to :finished_by, class_name: 'StaffUser', optional: true
+  has_many :job_contributions
+  has_many :contributors, through: :job_contributions, source: :staff_user
 
   has_many_attached :model_files
 
@@ -31,6 +33,7 @@ class Job < ApplicationRecord
   has_one :conversation, dependent: :destroy
 
   after_create :build_conversation!
+  after_save :record_staff_work
 
   # Archive automatically when pickup_date is set
   after_update :archive_if_picked_up, if: :saved_change_to_pickup_date?
@@ -58,6 +61,7 @@ class Job < ApplicationRecord
   scope :active,   -> { joins(:status).where.not(statuses: { code: %w[archived cancelled rejected abandoned] }) }
   scope :inactive, -> { joins(:status).where(statuses:     { code: %w[archived cancelled rejected abandoned] }) }
   scope :ongoing,  -> { with_status('ongoing') }
+  scope :worked_by, ->(staff_id) { where(id: JobContribution.where(staff_user_id: staff_id).select(:job_id)) }
 
   # Flexible date-range scopes for stats
   scope :started_between,  ->(start_time, end_time) { where(started_at:  start_time..end_time) }
@@ -81,7 +85,19 @@ class Job < ApplicationRecord
     false
   end
 
+  def record_work_by(staff)
+    return unless staff.is_a?(StaffUser) && !staff.email.casecmp?(StaffUser::AUTOMATION_EMAIL)
+
+    JobContribution.insert({ job_id: id, staff_user_id: staff.id }, returning: false)
+  end
+
   private
+
+  def record_staff_work
+    if Current.staff_user && (saved_changes.except("updated_at").any? || attachment_changes.any?)
+      record_work_by(Current.staff_user)
+    end
+  end
 
   # Record the original request type at creation.
   def set_origin_default

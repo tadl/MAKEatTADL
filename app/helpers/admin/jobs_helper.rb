@@ -25,6 +25,8 @@ module Admin::JobsHelper
     group = filters["scope"]
     label = if status
       "#{status.name} jobs"
+    elsif filters["worked_by"] == "me"
+      "Jobs I’ve worked on"
     elsif filters.except("scope", "page", "per_page", "sort", "direction").any?
       "Filtered jobs"
     elsif %w[active inactive ongoing all].include?(group)

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_11_160000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_11_161000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -117,6 +117,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_160000) do
     t.datetime "updated_at", null: false
     t.boolean "active", default: true, null: false
     t.string "rgb"
+  end
+
+  create_table "job_contributions", primary_key: ["staff_user_id", "job_id"], force: :cascade do |t|
+    t.bigint "staff_user_id", null: false
+    t.bigint "job_id", null: false
+    t.index ["job_id"], name: "index_job_contributions_on_job_id"
   end
 
   create_table "jobs", force: :cascade do |t|
@@ -283,6 +289,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_160000) do
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "conversations", "jobs"
+  add_foreign_key "job_contributions", "jobs", on_delete: :cascade
+  add_foreign_key "job_contributions", "staff_users", on_delete: :cascade
   add_foreign_key "jobs", "categories"
   add_foreign_key "jobs", "patrons"
   add_foreign_key "jobs", "printable_models"

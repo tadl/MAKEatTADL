@@ -10,8 +10,8 @@ module PrintJobsTasks
   # ---------- Shared helpers ----------
 
   def robot_user!
-    StaffUser.find_by(email: 'robot@tadl.org') ||
-      raise("No robot user found (robot@tadl.org)")
+    StaffUser.find_by(email: StaffUser::AUTOMATION_EMAIL) ||
+      raise("No robot user found (#{StaffUser::AUTOMATION_EMAIL})")
   end
 
   def with_automation_user(author)

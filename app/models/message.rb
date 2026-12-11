@@ -4,6 +4,9 @@ class Message < ApplicationRecord
   belongs_to :author, polymorphic: true   # StaffUser or Patron (if you choose)
 
   after_create :mark_requested_if_patron_reply
+  after_create -> { conversation.job.record_work_by(author) }, if: -> { author_type == "StaffUser" }
+  after_update -> { conversation.job.record_work_by(Current.staff_user) },
+    if: -> { saved_change_to_body? || saved_change_to_staff_note_only? }
 
   has_many_attached :images
 

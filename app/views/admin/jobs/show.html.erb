@@ -36,6 +36,17 @@
   </div>
   <div class="space-y-6">
     <section class="admin-card"><h2 class="mb-4 text-lg font-semibold">Activity</h2><dl class="space-y-4">
+      <div><dt class="admin-muted text-sm">Worked on by</dt>
+        <dd class="mt-1">
+          <% if @contributors.present? %>
+            <ul>
+              <% @contributors.each do |staff| %>
+                <li><%= link_to staff.contributor_name, admin_jobs_path(scope: "all", worked_by: staff.id == current_staff_user.id ? "me" : staff.id), class: "text-brand-700 hover:underline" %></li>
+              <% end %>
+            </ul>
+          <% else %>No staff work recorded<% end %>
+        </dd>
+      </div>
       <% [["Started by", @job.started_by&.name], ["Started", @job.started_at&.strftime("%b %-d, %Y at %-I:%M %p")], ["Finished by", @job.finished_by&.name], ["Finished", @job.finished_at&.strftime("%b %-d, %Y at %-I:%M %p")], ["Last updated", @job.updated_at.strftime("%b %-d, %Y at %-I:%M %p")]].each do |label, value| %><div><dt class="admin-muted text-sm"><%= label %></dt><dd class="mt-1"><%= value.presence || "—" %></dd></div><% end %>
     </dl></section>
     <section class="admin-card"><h2 class="mb-4 text-lg font-semibold">Recent conversation</h2>

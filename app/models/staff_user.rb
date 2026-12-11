@@ -5,6 +5,11 @@ class StaffUser < ApplicationRecord
   THEMES = %w[system light dark].freeze
   UI_DENSITIES = %w[normal condensed].freeze
   PAGE_SIZES = [25, 50, 100].freeze
+  AUTOMATION_EMAIL = "robot@tadl.org"
+
+  def contributor_name
+    name.presence || "Staff ##{id}"
+  end
 
   # Required fields
   validates :uid,   presence: true, uniqueness: true

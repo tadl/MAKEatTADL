@@ -7,6 +7,7 @@ module Admin
     before_action :prevent_admin_caching
     before_action :authenticate_staff_user!
     before_action :authorize_admin_access!
+    before_action { Current.staff_user = current_staff_user }
 
     helper_method :current_ability, :can?, :cannot?
 
