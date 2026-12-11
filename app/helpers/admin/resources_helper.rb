@@ -1,6 +1,6 @@
 module Admin::ResourcesHelper
   def admin_resource_label(field)
-    { rgb: "Hex color", public: "Publicly viewable", fdm_printer: "FDM printing", resin_printer: "Resin printing", scanner: "Scanning", print_type_code: "Print type", pickup_location_id: "Pickup location", admin: "Administrator", job_id: "Job", conversation_id: "Conversation", jobs_count: "Jobs" }.fetch(field.to_sym) { field.to_s.humanize }
+    { rgb: "Hex color", fdm_printer: "FDM printing", resin_printer: "Resin printing", scanner: "Scanning", print_type_code: "Print type", pickup_location_id: "Pickup location", admin: "Administrator", job_id: "Job", conversation_id: "Conversation", jobs_count: "Jobs" }.fetch(field.to_sym) { field.to_s.humanize }
   end
 
   def admin_resource_value(record, field)

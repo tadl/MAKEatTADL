@@ -3,7 +3,7 @@ require "csv"
 class Admin::ResourcesController < Admin::BaseController
   # Only these administrative tables are addressable. URL input never becomes a class name.
   RESOURCES = {
-    "printers" => { model: Printer, label: "Printers", fields: %i[name pickup_location_id print_type_code printer_model bed_size location public], columns: %i[name pickup_location print_type printer_model bed_size public] },
+    "printers" => { model: Printer, label: "Printers", fields: %i[name pickup_location_id print_type_code printer_model bed_size location], columns: %i[name pickup_location print_type printer_model bed_size] },
     "filament_colors" => { model: FilamentColor, label: "Filament colors", fields: %i[name code active rgb], columns: %i[name code active rgb] },
     "pickup_locations" => { model: PickupLocation, label: "Pickup locations", fields: %i[name code active scanner fdm_printer resin_printer], columns: %i[name code active scanner fdm_printer resin_printer] },
     "print_types" => { model: PrintType, label: "Print types", fields: %i[name code position], columns: %i[name code position] },

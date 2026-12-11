@@ -148,7 +148,7 @@ module Development
           next unless location.public_send("#{code}_printer?")
           owned_record(Printer, { name: "#{location.name} #{code.upcase}" },
             { pickup_location: location, print_type: @print_types.fetch(code), printer_model: "Synthetic #{code.upcase} printer",
-              bed_size: code == "fdm" ? "220 × 220 × 250 mm" : "130 × 80 × 160 mm", location: "Demo workbench", public: code == "fdm" }, "printer:#{location.code}:#{code}")
+              bed_size: code == "fdm" ? "220 × 220 × 250 mm" : "130 × 80 × 160 mm", location: "Demo workbench" }, "printer:#{location.code}:#{code}")
         end
       end
     end
@@ -249,7 +249,7 @@ module Development
       unless scan
         attributes.merge!(print_type: @print_types.fetch(resin ? "resin" : "fdm"), filament_color: @colors[index % @colors.size].code,
           printable_model: model, url: "https://example.org/demo-models/#{index + 1}", print_time_estimate: 30 + (index % 17) * 35,
-          print_notify: index.even?, slicer_weight: status_code == "pending" || resin ? nil : weight,
+          slicer_weight: status_code == "pending" || resin ? nil : weight,
           actual_weight: terminal && !resin ? weight + 2 : nil, resin_volume_ml: terminal && resin ? 12 + index % 60 : nil)
       end
       job = (scan ? ScanJob : PrintJob).new(attributes)

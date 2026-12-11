@@ -23,7 +23,6 @@
       <div class="admin-field"><%= f.label :quantity, "Quantity", class: "admin-label" %><%= f.number_field :quantity, min: 1, step: 1, class: "admin-input" %></div>
       <div class="admin-field"><%= f.label :print_time_estimate_hm, "Estimated duration", class: "admin-label" %><%= f.text_field :print_time_estimate_hm, placeholder: "2:30", class: "admin-input" %><p class="admin-muted mt-1 text-sm">Hours:minutes, or a number of minutes.</p></div>
       <div class="admin-field sm:col-span-2 xl:col-span-3"><%= f.label :url, "Model URL", class: "admin-label" %><%= f.url_field :url, class: "admin-input", placeholder: "https://example.org/model" %></div>
-      <div class="sm:col-span-2 xl:col-span-3"><label class="flex items-start gap-3"><%= f.check_box :print_notify, class: "mt-1 rounded border-slate-300" %><span>Notify patron when printing starts<span class="admin-muted mt-1 block text-sm">Sends an email and portal message when a job moves to In progress on a public printer.</span></span></label></div>
     </div></section>
 
     <section class="admin-card"><h2 class="mb-2 text-lg font-semibold">Estimates and completion</h2><p class="admin-muted mb-5 text-sm">Entering estimated weight for the first time sends a quote for patron jobs. Entering actual weight or resin volume for the first time marks the job ready and emails the patron. Ongoing jobs suppress these automations.</p>

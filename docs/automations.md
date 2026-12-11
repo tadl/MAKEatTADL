@@ -9,7 +9,7 @@ rules on the custom admin branch.
 | Trigger | Result | Patron notification |
 | --- | --- | --- |
 | Submit a public print or scan request | Creates a job and conversation; copies request notes into the conversation. Patron requests begin Pending; fidget, assistive, and staff print requests begin Approved. | Receipt email |
-| Assign or change a printer | Copies the printer's print type. Moves eligible print jobs to In progress. Leaves cancelled, rejected, archived, ready, abandoned, and ongoing statuses unchanged. | Progress message and email only when the patron opted in and the printer is public |
+| Assign or change a printer | Copies the printer's print type. Moves eligible print jobs to In progress. Leaves cancelled, rejected, archived, ready, abandoned, and ongoing statuses unchanged. | None |
 | First estimated weight on an existing Patron print job | Calculates the estimate; sets Information requested; starts a new response window and clears its reminder timestamp. | Quote message and email |
 | First actual weight on an existing print job | Calculates cost; sets Ready for pickup and completion date; records finishing staff/time. | Completion message and email |
 | First resin volume on an existing resin print job | Calculates cost; sets Ready for pickup and completion date; records finishing staff/time. | Completion message and email |
@@ -35,11 +35,10 @@ or resin-volume edits do not send the first-completion notification again.
 Changing status to Ready for pickup manually records finishing staff/time but
 does not itself send the material-completion message.
 
-Ongoing jobs suppress the first-weight quote, material-completion notifications,
-and opted-in progress notification. This is not a global pause switch: pickup-date
-archival, cancellation/rejection messages, and attribution still apply when their
-own conditions are met. Scheduled tasks select other specific statuses and do
-not process Ongoing jobs.
+Ongoing jobs suppress the first-weight quote and material-completion notifications.
+Pickup-date archival, cancellation and rejection messages, and attribution still
+apply when their own conditions are met. Scheduled tasks select other specific
+statuses and do not process Ongoing jobs.
 
 ## Pricing
 
@@ -115,7 +114,7 @@ in the tracked configuration. Those jobs use Rails' default in-process queue;
 queued work is not durable across process restarts. Development uses inline
 delivery and tests use the test adapter. This port does not change that setup.
 
-Receipt, conversation, and progress emails regenerate the patron's login token.
+Receipt and conversation emails regenerate the patron's login token.
 Tokens last seven days and are consumed after successful login. The reply address
 contains the conversation token, which must remain stable across interface
 changes. Staff mention emails link to the custom staff conversation.

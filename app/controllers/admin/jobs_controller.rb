@@ -254,7 +254,7 @@ module Admin
     def job_params(creating: false)
       permitted = %i[status_id category_id pickup_location notes]
       if @job.is_a?(PrintJob)
-        permitted += %i[assigned_printer_id print_type_code url filament_color quantity print_notify
+        permitted += %i[assigned_printer_id print_type_code url filament_color quantity
                         print_time_estimate_hm slicer_weight actual_weight resin_volume_ml completion_date pickup_date]
       else
         permitted += %i[scan_image spray_ok]

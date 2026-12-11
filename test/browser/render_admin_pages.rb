@@ -57,7 +57,7 @@ class AdminBrowserPagesTest < ActionDispatch::IntegrationTest
     @location = ensure_pickup_location(code: "synthetic_workshop", name: "Example Workshop")
     @printer = Printer.create!(name: "Example FDM printer", pickup_location: @location,
       print_type: PrintType.find_by!(code: "fdm"), printer_model: "Synthetic Printer 200",
-      bed_size: "220 × 220 × 250 mm", location: "Example workbench", public: true)
+      bed_size: "220 × 220 × 250 mm", location: "Example workbench")
     FilamentColor.find_or_create_by!(code: "black") { |color| color.name = "Black"; color.rgb = "#252525" }
     FilamentColor.find_or_create_by!(code: "blue") { |color| color.name = "Blue"; color.rgb = "#2563eb" }
 

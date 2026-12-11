@@ -37,6 +37,30 @@ class AdminJobsTest < ActionDispatch::IntegrationTest
     assert_select "input[name='job[patron_id]']", count: 0
   end
 
+  test "starting a print records staff without messaging even for a legacy opt-in" do
+    job = create_print_job(status_code: "approved")
+    PrintJob.where(id: job.id).update_all("print_notify = TRUE")
+    printer = Printer.create!(name: "Test printer", pickup_location: ensure_pickup_location,
+      print_type: PrintType.find_by!(code: "fdm"))
+
+    get submit_print_path
+    assert_response :success
+    assert_select "input[name='job[print_notify]']", count: 0
+    get edit_admin_job_path(job)
+    assert_response :success
+    assert_select "input[name='job[print_notify]']", count: 0
+
+    assert_no_difference -> { job.conversation.messages.count } do
+      assert_no_enqueued_emails do
+        patch admin_job_path(job), params: { job: { assigned_printer_id: printer.id, print_notify: "1" } }
+      end
+    end
+    assert_redirected_to admin_job_path(job)
+    assert_equal "in_progress", job.reload.status.code
+    assert_equal @staff, job.started_by
+    assert_predicate job.started_at, :present?
+  end
+
   test "Pending is the first job group and the other groups clear its status filter" do
     pending_job = create_print_job
     approved_job = create_print_job(status_code: "approved")

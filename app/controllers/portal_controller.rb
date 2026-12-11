@@ -418,7 +418,6 @@ class PortalController < ApplicationController
       :notes,
       :pickup_location,
       :print_type,
-      :print_notify,
       :quantity,
       :slicer_weight,
       model_files: []

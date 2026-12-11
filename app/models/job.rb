@@ -1,5 +1,7 @@
 # app/models/job.rb
 class Job < ApplicationRecord
+  self.ignored_columns += %w[print_notify]
+
   audited
   belongs_to :patron
   belongs_to :status

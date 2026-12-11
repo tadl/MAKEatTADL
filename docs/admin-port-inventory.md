@@ -43,7 +43,7 @@ The existing patron-update permission is preserved through explicit update autho
 | Printable models | Name/code/category/order/default weight/notes, reusable model file and preview image; initial save-from-job and Print again actions use this existing catalog. |
 | Filament colors | Name/code/active/hex color, normalized and validated by the existing model. |
 | Pickup locations | Name/code/active/scanner/FDM/resin flags and printer associations. These flags still control public service availability. |
-| Printers | Name, pickup location, print type, model, bed size, location, public-notification flag. |
+| Printers | Name, pickup location, print type, model, bed size, and location. |
 | Print types, statuses, categories | Existing labels/codes/ordering and associations; status job counts. |
 | Staff users | Existing OAuth-created users, read-only identity fields, editable administrator role. No direct user creation. |
 | Conversations and messages | Administrator record inspection and permitted maintenance; creation occurs through a job conversation. |
@@ -70,7 +70,7 @@ the [Automations screen](automations.md#managing-rules-in-the-app).
 | Information requested status entered | `Job` | Record explicit request timestamp and reset quote-reminder tracking. |
 | Patron-authored message saved | `Message` | Information requested becomes Response received; portal and inbound-email paths share this behavior. |
 | Assigned printer changes | `PrintJob` | Set print type; normally enter In progress. Ongoing and terminal/ready statuses are preserved. |
-| Enter In progress | `Job`, `PrintJob` | Record first starting staff/timestamp. Opted-in jobs on public printers also receive a conversation message and start email. |
+| Enter In progress | `Job` | Record starting staff and timestamp. |
 | Actual weight first populated | `PrintJob` | Compute actual cost; record completion/finishing staff/timestamp; mark Ready for pickup; send completion message and email. |
 | Resin volume first populated on resin job | `PrintJob` | Same completion path using resin pricing. |
 | Pickup date populated on update | `Job` | Archive job. |
@@ -83,7 +83,7 @@ the [Automations screen](automations.md#managing-rules-in-the-app).
 
 `print_jobs:nightly_maintenance` invokes the three scheduled mutation tasks. It attempts every section and exits unsuccessfully if any section fails. Scheduled messages are delivered synchronously before task exit and audited as the automation staff account. Preview tasks exist for quote follow-ups, pickup reminders, and abandonment. This code inventory does not verify the production scheduler or delivery.
 
-Ongoing suppresses the estimate/completion/print-start callbacks. It does not suppress all model callbacks: recording pickup still archives, and Cancelled/Rejected still notify.
+Ongoing suppresses the estimate and completion callbacks. Recording pickup archives the job. Entering Cancelled or Rejected sends a status notice.
 
 ## Reporting semantics retained
 
