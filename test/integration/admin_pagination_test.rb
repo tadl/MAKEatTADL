@@ -10,12 +10,7 @@ class AdminPaginationTest < ActionDispatch::IntegrationTest
     @jobs = 103.times.map do |index|
       PrintJob.create!(attributes.merge(url: "https://example.org/pagination-sample/#{index}"))
     end
-    auth = OmniAuth::AuthHash.new(provider: "google_oauth2", uid: @staff.uid,
-      info: { email: @staff.email, name: @staff.name },
-      extra: { id_info: { hd: "example.org", email_verified: true } })
-    with_env("GOOGLE_DOMAIN" => "example.org") do
-      get "/auth/test/callback", env: { "omniauth.auth" => auth }
-    end
+    sign_in_staff(@staff)
   end
 
   test "default and selected page sizes have matching top and bottom controls" do
@@ -53,10 +48,58 @@ class AdminPaginationTest < ActionDispatch::IntegrationTest
       assert_equal filters.stringify_keys.transform_values(&:to_s).merge("page" => "3"), Rack::Utils.parse_nested_query(url.query)
     end
     assert_select 'nav[aria-label="Pagination top"] form' do |forms|
-      fields = forms.first.css('input[type="hidden"]').to_h { |input| [input["name"], input["value"]] }
-      assert_equal filters.except(:per_page).stringify_keys.transform_values(&:to_s), fields
-      assert_nil fields["page"]
+      assert_equal page_size_admin_preferences_path, forms.first["action"]
+      assert_equal "patch", forms.first.at_css('input[name="_method"]')["value"]
+      destination = URI.parse(forms.first.at_css('input[name="return_to"]')["value"])
+      assert_equal admin_jobs_path, destination.path
+      assert_equal filters.except(:per_page).stringify_keys.transform_values(&:to_s), Rack::Utils.parse_nested_query(destination.query)
     end
+  end
+
+  test "choosing a page size persists for this staff member across lists and sign-ins" do
+    @staff.update!(admin: false)
+    other = create_staff_user
+    get admin_jobs_path, params: { scope: "all", q: "pagination-sample", page: 2 }
+    form = css_select('nav[aria-label="Pagination top"] form').first
+    patch form["action"], params: { per_page: "100", return_to: form.at_css('input[name="return_to"]')["value"],
+      staff_user_id: other.id }
+    assert_response :see_other
+    assert_equal 100, @staff.reload.per_page
+    assert_equal 25, other.reload.per_page
+    follow_redirect!
+    assert_equal({ "scope" => "all", "q" => "pagination-sample", "per_page" => "100" }, request.query_parameters)
+    assert_equal 100, displayed_job_ids.size
+    assert_select 'nav [aria-current="page"]', text: "1", count: 2
+
+    get admin_jobs_path, params: { per_page: 50 }
+    assert_equal 50, displayed_job_ids.size
+    assert_equal 100, @staff.reload.per_page
+
+    delete logout_path
+    sign_in_staff(other)
+    get admin_jobs_path
+    assert_equal 25, displayed_job_ids.size
+    delete logout_path
+    sign_in_staff(@staff)
+    get admin_patron_path(@patron)
+    assert_select 'nav select[name="per_page"] option[value="100"][selected]', count: 2
+    get admin_jobs_path
+    assert_equal 100, displayed_job_ids.size
+  end
+
+  test "saving a page size requires staff sign-in and a supported integer" do
+    patch page_size_admin_preferences_path, params: { per_page: "50junk" }
+    assert_response :unprocessable_content
+    assert_equal 25, @staff.reload.per_page
+    patch page_size_admin_preferences_path, params: { per_page: ["100"] }
+    assert_response :bad_request
+    patch page_size_admin_preferences_path, params: { per_page: "50", return_to: "https://example.org/elsewhere" }
+    assert_redirected_to admin_jobs_path(per_page: 50)
+
+    delete logout_path
+    patch page_size_admin_preferences_path, params: { per_page: "100" }
+    assert_redirected_to admin_login_path
+    assert_equal 50, @staff.reload.per_page
   end
 
   test "invalid sizes and malformed or out of range pages stay bounded" do
@@ -91,8 +134,10 @@ class AdminPaginationTest < ActionDispatch::IntegrationTest
       end
     end
     assert_select 'nav[aria-label="Pagination top"] form' do |forms|
-      assert_equal "/admin/jobs", forms.first["action"]
-      assert_equal ["one", 'two"><script>synthetic</script>'], forms.first.css('input[name="filters[codes][]"]').map { |input| input["value"] }
+      destination = URI.parse(forms.first.at_css('input[name="return_to"]')["value"])
+      assert_nil destination.host
+      assert_equal "/admin/jobs", destination.path
+      assert_equal ["one", 'two"><script>synthetic</script>'], Rack::Utils.parse_nested_query(destination.query).dig("filters", "codes")
     end
     assert_select "nav script", count: 0
   end
@@ -132,6 +177,15 @@ class AdminPaginationTest < ActionDispatch::IntegrationTest
   end
 
   private
+
+  def sign_in_staff(staff)
+    auth = OmniAuth::AuthHash.new(provider: "google_oauth2", uid: staff.uid,
+      info: { email: staff.email, name: staff.name },
+      extra: { id_info: { hd: "example.org", email_verified: true } })
+    with_env("GOOGLE_DOMAIN" => "example.org") do
+      get "/auth/test/callback", env: { "omniauth.auth" => auth }
+    end
+  end
 
   def displayed_job_ids
     css_select('tr[data-controller="row-link"] th[scope="row"] a').map { |link| link.text.delete_prefix("#").to_i }

@@ -1,14 +1,14 @@
-<% if @total_count > Admin::BaseController::PAGE_SIZES.first %>
+<% if @total_count > StaffUser::PAGE_SIZES.first %>
 <% position = local_assigns.fetch(:position, "bottom") %>
 <nav aria-label="Pagination <%= position %>" class="my-5 flex flex-wrap items-center justify-between gap-4">
   <div class="flex flex-wrap items-center gap-x-5 gap-y-3">
     <p class="admin-muted text-sm">
       Showing <%= number_with_delimiter((@page - 1) * @per_page + 1) %>–<%= number_with_delimiter([@page * @per_page, @total_count].min) %> of <%= number_with_delimiter(@total_count) %>
     </p>
-    <%= form_with url: request.path, method: :get, class: "flex items-center gap-2", data: { controller: "auto-submit", action: "change->auto-submit#submit" } do %>
-      <%= admin_pagination_hidden_fields %>
+    <%= form_with url: page_size_admin_preferences_path, method: :patch, class: "flex items-center gap-2", data: { controller: "auto-submit", action: "change->auto-submit#submit" } do %>
+      <%= hidden_field_tag :return_to, admin_page_size_return_path, id: nil %>
       <%= label_tag "per-page-#{position}", "Per page", class: "text-sm text-slate-600" %>
-      <%= select_tag :per_page, options_for_select(Admin::BaseController::PAGE_SIZES, @per_page), id: "per-page-#{position}", class: "admin-input w-auto" %>
+      <%= select_tag :per_page, options_for_select(StaffUser::PAGE_SIZES, @per_page), id: "per-page-#{position}", class: "admin-input w-auto" %>
       <noscript><button type="submit" class="admin-btn admin-btn-small">Apply</button></noscript>
     <% end %>
   </div>

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_30_120500) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_11_160000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -262,9 +262,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_120500) do
     t.datetime "updated_at", null: false
     t.string "theme", default: "system", null: false
     t.string "ui_density", default: "normal", null: false
+    t.integer "per_page", default: 25, null: false
     t.index ["email"], name: "index_staff_users_on_email", unique: true
     t.index ["reset_password_token"], name: "index_staff_users_on_reset_password_token", unique: true
     t.index ["uid"], name: "index_staff_users_on_uid", unique: true
+    t.check_constraint "per_page = ANY (ARRAY[25, 50, 100])", name: "staff_users_per_page_check"
     t.check_constraint "theme::text = ANY (ARRAY['system'::character varying, 'light'::character varying, 'dark'::character varying]::text[])", name: "staff_users_theme_check"
     t.check_constraint "ui_density::text = ANY (ARRAY['normal'::character varying, 'condensed'::character varying]::text[])", name: "staff_users_ui_density_check"
   end

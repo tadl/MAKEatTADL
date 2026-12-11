@@ -17,7 +17,9 @@ Rails.application.routes.draw do
     resource :automations, only: [:show, :update] do
       post :preview
     end
-    resource :preferences, only: :update
+    resource :preferences, only: :update do
+      patch :page_size
+    end
 
     resources :jobs do
       collection do

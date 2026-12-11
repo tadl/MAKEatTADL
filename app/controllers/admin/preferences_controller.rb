@@ -20,6 +20,17 @@ module Admin
       end
     end
 
+    def page_size
+      if current_staff_user.update(per_page: params.expect(:per_page))
+        destination = url_from(params[:return_to].to_s)
+        destination = admin_jobs_path unless destination&.start_with?("#{admin_root_path}/")
+        separator = destination.include?("?") ? "&" : "?"
+        redirect_to "#{destination}#{separator}per_page=#{current_staff_user.per_page}", status: :see_other
+      else
+        render plain: "Choose 25, 50, or 100 results per page.", status: :unprocessable_content
+      end
+    end
+
     private
 
     def preference_params

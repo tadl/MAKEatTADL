@@ -4,12 +4,14 @@ class StaffUser < ApplicationRecord
 
   THEMES = %w[system light dark].freeze
   UI_DENSITIES = %w[normal condensed].freeze
+  PAGE_SIZES = [25, 50, 100].freeze
 
   # Required fields
   validates :uid,   presence: true, uniqueness: true
   validates :email, presence: true, format: { with: URI::MailTo::EMAIL_REGEXP }
   validates :theme, inclusion: { in: THEMES }
   validates :ui_density, inclusion: { in: UI_DENSITIES }
+  validates :per_page, numericality: { only_integer: true }, inclusion: { in: PAGE_SIZES }
 
   def self.authorized_google_account!(auth)
     email = auth&.info&.email.to_s.strip.downcase

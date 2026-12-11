@@ -14,6 +14,7 @@ const { chromium } = require('playwright');
   let browser;
   let server;
   const mutations = [];
+  let savedPageSize = '25';
   let persistedPreferences = { theme: 'system', ui_density: 'normal' };
   let failPreferenceSave = false;
   try {
@@ -71,6 +72,16 @@ const { chromium } = require('playwright');
             return;
           }
           const requestPath = new URL(req.url, 'http://example.test').pathname;
+          if (requestPath === '/admin/preferences/page_size') {
+            const form = new URLSearchParams(body);
+            const size = form.get('per_page');
+            assert.ok(['25', '50', '100'].includes(size));
+            const destination = new URL(form.get('return_to'), 'http://example.test');
+            savedPageSize = size;
+            destination.searchParams.set('per_page', size);
+            res.writeHead(303, { Location: destination.pathname + destination.search }).end();
+            return;
+          }
           const destination = /^\/admin\/jobs\/\d+\/conversation$/.test(requestPath) ? requestPath : '/admin';
           res.writeHead(303, { Location: destination }).end();
         });
@@ -82,6 +93,8 @@ const { chromium } = require('playwright');
         const assetRoot = path.join(root, 'public/assets');
         file = path.resolve(assetRoot, '.' + url.pathname.slice('/assets'.length));
         if (!file.startsWith(assetRoot + path.sep)) return res.writeHead(404).end();
+      } else if (url.pathname === '/admin/jobs' && !url.search && savedPageSize !== '25') {
+        file = path.join(directory, pageFiles.get('/admin/jobs?per_page=' + savedPageSize));
       } else if (pageFiles.has(fixtureKey(url.href))) {
         file = path.join(directory, pageFiles.get(fixtureKey(url.href)));
       }
@@ -532,6 +545,11 @@ const { chromium } = require('playwright');
     assert.equal(await items.evaluateAll(elements => elements.every(element => !element.checked)), true);
     assert.equal(await bulkActions.isVisible(), false);
     assert.equal(await page.evaluate(() => window.paginationSentinel), true, 'Page-size changes also preserve Turbo navigation.');
+    await page.goto(origin + '/admin/jobs');
+    assert.equal(await items.count(), 100, 'A fresh visit uses the saved page size.');
+    await waitForControllers('auto-submit');
+    await topPager.locator('select[name="per_page"]').selectOption('25');
+    await page.waitForURL(url => url.searchParams.get('per_page') === '25');
 
     await page.goto(origin + '/admin');
     await page.waitForFunction(() => window.Stimulus && window.Turbo);

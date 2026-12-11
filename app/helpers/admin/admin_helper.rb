@@ -83,9 +83,9 @@ module Admin::AdminHelper
     "#{request.path}?#{query.to_query}"
   end
 
-  def admin_pagination_hidden_fields
+  def admin_page_size_return_path
     query = request.query_parameters.except("page", "per_page").to_query
-    safe_join(URI.decode_www_form(query).map { |name, value| hidden_field_tag(name, value, id: nil) })
+    query.empty? ? request.path : "#{request.path}?#{query}"
   end
 
   def admin_avatar_url(user)
