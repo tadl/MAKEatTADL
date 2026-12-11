@@ -1,6 +1,36 @@
 require "test_helper"
 
 class JobTest < ActiveSupport::TestCase
+  test "completing previously untyped work records the sole process for statistics" do
+    job = create_print_job(status_code: "approved")
+    assert_nil job.print_type_code
+    ensure_print_type("resin").update!(active: false)
+
+    job.save!
+    assert_nil job.reload.print_type_code
+    assert_difference -> { PrintJobReport.new(start_date: Date.current, end_date: Date.current).fdm_count } do
+      Current.set(staff_user: create_staff_user) { job.update!(actual_weight: 32) }
+    end
+    assert_equal "fdm", job.reload.print_type_code
+    assert_equal "ready_for_pickup", job.status.code
+  end
+
+  test "editing older work preserves its recorded material and completed history" do
+    resin = ensure_print_type("resin")
+    resin_printer = Printer.create!(name: "Legacy resin printer", print_type: resin, pickup_location: ensure_pickup_location)
+    historical = create_print_job(status_code: "archived")
+    with_printer = create_print_job(attrs: { assigned_printer: resin_printer })
+    with_printer.update_column(:print_type_code, nil)
+    with_material = create_print_job
+    with_material.update_column(:resin_volume_ml, 6)
+    resin.update!(active: false)
+
+    [historical, with_printer, with_material].each do |job|
+      job.reload.update!(notes: "Reviewed the job")
+      assert_nil job.reload.print_type_code
+    end
+  end
+
   test "setting pickup_date archives the job" do
     job = create_print_job(status_code: "ready_for_pickup")
     archived = Status.find_by!(code: "archived")

@@ -232,6 +232,29 @@ class PortalCatalogSelectionTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "print requests use the only available process and stop when all processes are disabled" do
+    resin = ensure_print_type("resin")
+    resin.update!(active: false)
+    post create_print_job_path, params: request_params(nil, url: "https://example.org/model.stl", print_type_code: "resin")
+    assert_redirected_to thank_you_path(kind: "patron")
+    assert_equal "fdm", PrintJob.last.print_type_code
+
+    resin.update!(active: true)
+    ensure_print_type("fdm").update!(active: false)
+    post collection_path("assistive"), params: request_params(@public_models.fetch("assistive").id)
+    assert_redirected_to thank_you_path(kind: "assistive")
+    assert_equal "resin", PrintJob.last.print_type_code
+
+    resin.update!(active: false)
+    assert_no_difference ["PrintJob.count", "Patron.count"] do
+      post create_print_job_path, params: request_params(nil, url: "https://example.org/model.stl")
+    end
+    assert_redirected_to root_path
+    follow_redirect!
+    assert_response :success
+    assert_select "a[href=?]", submit_print_path, count: 0
+  end
+
   test "public collections reject staff library models without copying their files" do
     @public_models.each_key do |collection|
       assert_rejected_selection(collection, @staff_model.id)

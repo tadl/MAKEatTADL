@@ -6,7 +6,7 @@ class Admin::ResourcesController < Admin::BaseController
     "printers" => { model: Printer, label: "Printers", fields: %i[name pickup_location_id print_type_code printer_model bed_size location], columns: %i[name pickup_location print_type printer_model bed_size] },
     "filament_colors" => { model: FilamentColor, label: "Filament colors", fields: %i[name code active rgb], columns: %i[name code active rgb] },
     "pickup_locations" => { model: PickupLocation, label: "Pickup locations", fields: %i[name code active scanner fdm_printer resin_printer], columns: %i[name code active scanner fdm_printer resin_printer] },
-    "print_types" => { model: PrintType, label: "Print types", fields: %i[name code position], columns: %i[name code position] },
+    "print_types" => { model: PrintType, label: "Print types", fields: %i[name code active position], columns: %i[name code active position] },
     "statuses" => { model: Status, label: "Statuses", fields: %i[name code position], columns: %i[name code position jobs_count] },
     "categories" => { model: Category, label: "Categories", fields: %i[name position], columns: %i[name position] },
     "staff_users" => { model: StaffUser, label: "Staff users", fields: %i[admin], columns: %i[name email admin], create: false },

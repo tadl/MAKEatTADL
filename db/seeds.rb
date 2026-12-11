@@ -27,7 +27,7 @@ end
 
 [
   { name: "FDM", code: "fdm", position: 1 },
-  { name: "Resin", code: "resin", position: 2 }
+  { name: "Resin", code: "resin", position: 2, active: false }
 ].each do |attrs|
   create_once!(PrintType, { code: attrs[:code] }, attrs.except(:code))
 end

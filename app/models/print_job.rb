@@ -4,6 +4,7 @@ class PrintJob < Job
 
   # Sync print_type when a printer is assigned
   before_validation :sync_print_type_from_printer, if: :will_save_change_to_assigned_printer_id?
+  include SelectablePrintType
 
   # Derived costs (re)computed any time material usage changes
   before_validation :compute_slicer_cost, if: -> { will_save_change_to_slicer_weight? }
@@ -21,6 +22,7 @@ class PrintJob < Job
   validates :filament_color, length: { maximum: 50 }, allow_blank: true
 
   validate :url_must_be_http
+  validate :available_print_setup
 
   validates :pickup_location,
             presence: true,
@@ -57,6 +59,28 @@ class PrintJob < Job
 
   private
 
+  def eligible_for_default_print_type?(code)
+    return true if super
+    return false if completion_date_in_database || finished_at_in_database || pickup_date_in_database
+    return false if assigned_printer&.print_type_code.present? && assigned_printer.print_type_code != code
+    return false if resin_volume_ml.present? && code != "resin"
+
+    previous_status = will_save_change_to_status_id? ? Status.find_by(id: status_id_in_database) : status
+    !%w[ready_for_pickup archived cancelled rejected abandoned].include?(previous_status&.code)
+  end
+
+  def available_print_setup
+    assigning = will_save_change_to_assigned_printer_id? && assigned_printer.present?
+    if (new_record? || assigning) && print_type_code.blank? && !PrintType.active.exists?
+      errors.add(:base, "Printing is currently unavailable")
+    end
+    if assigning && print_type_code.present? && !PrintType.active.exists?(code: print_type_code)
+      errors.add(:assigned_printer, "uses an unavailable print type")
+    elsif will_save_change_to_print_type_code? && assigned_printer&.print_type_code.present? && print_type_code != assigned_printer.print_type_code
+      errors.add(:print_type, "must match the assigned printer")
+    end
+  end
+
   def url_must_be_http
     errors.add(:url, "must be a valid HTTP or HTTPS URL") if url.present? && !http_model_url?
   end
@@ -65,7 +89,7 @@ class PrintJob < Job
     return unless assigned_printer
 
     # Keep print_type in sync
-    self.print_type = assigned_printer.print_type
+    self.print_type_code = assigned_printer.print_type_code if assigned_printer.print_type_code.present?
 
     # ✅ Do NOT auto-advance if job is explicitly marked as 'ongoing'
     blocked = %w[cancelled rejected archived ready_for_pickup abandoned ongoing]

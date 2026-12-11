@@ -242,6 +242,60 @@ class AdminResourcesTest < ActionDispatch::IntegrationTest
     assert Audited::Audit.exists?(audit.id)
   end
 
+  test "disabling resin retires new assignments and preserves historical jobs and printers" do
+    resin = ensure_print_type("resin")
+    printer = Printer.create!(name: "Historic resin printer", print_type: resin, pickup_location: ensure_pickup_location)
+    second_printer = Printer.create!(name: "Other resin printer", print_type: resin, pickup_location: ensure_pickup_location)
+    untyped_printer = Printer.create!(name: "Unclassified printer", pickup_location: ensure_pickup_location)
+    historical = create_print_job(attrs: { assigned_printer: printer })
+    current = create_print_job
+    toggle = admin_resource_path(resource: "print_types", id: resin.id)
+    sign_in_staff(@staff)
+    patch toggle, params: { record: { active: false } }
+    assert_response :forbidden
+    @staff.update!(admin: true)
+    patch toggle, params: { record: { active: false } }
+    assert_response :redirect
+    assert_not resin.reload.active?
+
+    get edit_admin_job_path(current)
+    assert_select "select[name='job[print_type_code]']", count: 0
+    assert_select "input[name='job[resin_volume_ml]']", count: 0
+    assert_select "select[name='job[assigned_printer_id]'] option[value=?]", printer.id.to_s, count: 0
+    patch admin_job_path(current), params: { job: { assigned_printer_id: printer.id } }
+    assert_response :unprocessable_content
+    assert_nil current.reload.assigned_printer_id
+    patch admin_job_path(current), params: { job: { print_type_code: "resin" } }
+    assert_response :unprocessable_content
+
+    get new_admin_resource_path(resource: "printers")
+    assert_select "select[name='record[print_type_code]']", count: 0
+    post admin_resources_path(resource: "printers"), params: { record: { name: "New printer", pickup_location_id: ensure_pickup_location.id } }
+    assert_response :redirect
+    assert_equal "fdm", Printer.find_by!(name: "New printer").print_type_code
+    post admin_resources_path(resource: "printers"), params: { record: { name: "Unavailable printer", pickup_location_id: ensure_pickup_location.id, print_type_code: "resin" } }
+    assert_response :unprocessable_content
+    assert_not Printer.exists?(name: "Unavailable printer")
+
+    get edit_admin_job_path(historical)
+    assert_select "select[name='job[print_type_code]'] option[selected]", text: "Resin (disabled)"
+    assert_select "input[name='job[resin_volume_ml]']"
+    assert_select "select[name='job[assigned_printer_id]'] option[selected]", text: printer.name
+    patch admin_job_path(historical), params: { job: { assigned_printer_id: second_printer.id } }
+    assert_response :unprocessable_content
+    patch admin_job_path(historical), params: { job: { assigned_printer_id: untyped_printer.id } }
+    assert_response :unprocessable_content
+    patch admin_job_path(historical), params: { job: { notes: "Checked the print" } }
+    assert_response :redirect
+    assert_equal "resin", historical.reload.print_type_code
+    assert_equal printer, historical.assigned_printer
+
+    patch toggle, params: { record: { active: true } }
+    get edit_admin_job_path(current)
+    assert_select "select[name='job[print_type_code]'] option[value=resin]"
+    assert_select "select[name='job[assigned_printer_id]'] option[value=?]", printer.id.to_s
+  end
+
   private
 
   def sign_in_staff(staff)

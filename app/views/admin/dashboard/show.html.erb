@@ -109,12 +109,15 @@
   <h2 id="forms-heading" class="text-lg font-semibold mb-2">Request forms</h2>
   <p class="admin-muted mb-4">Open the same forms patrons and staff use to submit a request.</p>
   <div class="flex flex-wrap gap-2">
-    <%= link_to "3D print", submit_print_path, class: "admin-btn admin-btn-secondary", target: "_blank", rel: "noopener" %>
+    <%= link_to "3D print", submit_print_path, class: "admin-btn admin-btn-secondary", target: "_blank", rel: "noopener" if @printing_available %>
     <% if @scanning_available %>
       <%= link_to "3D scan", submit_scan_path, class: "admin-btn admin-btn-secondary", target: "_blank", rel: "noopener" %>
     <% end %>
-    <%= link_to "Fidget", submit_fidget_path, class: "admin-btn admin-btn-secondary", target: "_blank", rel: "noopener" %>
-    <%= link_to "Assistive", submit_assistive_path, class: "admin-btn admin-btn-secondary", target: "_blank", rel: "noopener" %>
-    <%= link_to "Staff print", submit_staff_path, class: "admin-btn admin-btn-secondary", target: "_blank", rel: "noopener" %>
+    <% if @printing_available %>
+      <%= link_to "Fidget", submit_fidget_path, class: "admin-btn admin-btn-secondary", target: "_blank", rel: "noopener" %>
+      <%= link_to "Assistive", submit_assistive_path, class: "admin-btn admin-btn-secondary", target: "_blank", rel: "noopener" %>
+      <%= link_to "Staff print", submit_staff_path, class: "admin-btn admin-btn-secondary", target: "_blank", rel: "noopener" %>
+    <% end %>
+    <% unless @scanning_available || @printing_available %><p class="admin-muted">Request forms are currently closed.</p><% end %>
   </div>
 </section>

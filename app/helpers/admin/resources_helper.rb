@@ -11,13 +11,13 @@ module Admin::ResourcesHelper
     admin_value(value)
   end
 
-  def admin_resource_field(form, field)
+  def admin_resource_field(form, field, print_types: nil)
     klass = { class: "admin-input" }
     case field
     when :pickup_location_id
       form.collection_select(field, PickupLocation.reorder(Arel.sql("LOWER(name) ASC")), :id, :name, { include_blank: true }, klass)
     when :print_type_code
-      form.collection_select(field, PrintType.reorder(Arel.sql("LOWER(name) ASC")), :code, :name, { include_blank: true }, klass)
+      form.collection_select(field, print_types, :code, :choice_name, { include_blank: true }, klass)
     when :author_type
       form.select(field, %w[StaffUser Patron], {}, klass)
     else

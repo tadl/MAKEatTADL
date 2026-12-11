@@ -24,7 +24,7 @@ address as well as the connection configuration, and refuses production.
 ## Default dataset
 
 The 300-job dataset contains 240 print jobs and 60 scan jobs, all four request
-categories, FDM and resin work, multiple-copy orders, model files, scan-result
+categories, prints using enabled processes, multiple-copy orders, model files, scan-result
 files, photos, public replies, staff notes, and unread messages/notifications.
 Historical records span roughly 18 months; active work is recent. Reminder
 examples include information-request and pickup deadlines and missing anchors.
@@ -44,7 +44,9 @@ examples include information-request and pickup deadlines and missing anchors.
 | Abandoned | 10 |
 
 It also adds 75 synthetic patrons, three non-administrator demo staff accounts,
-12 library designs, six printers, and five active pickup locations:
+12 library designs, and five active pickup locations. With FDM enabled it adds four
+FDM printers. With resin enabled it adds two resin printers. The locations have
+the following capabilities:
 
 | Location | Scanning | FDM | Resin |
 | --- | --- | --- | --- |

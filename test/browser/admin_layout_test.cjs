@@ -169,6 +169,10 @@ const { chromium } = require('playwright');
       assert.equal(await page.locator('html').getAttribute('data-theme'), 'system');
       assert.equal(await page.locator('html').getAttribute('data-density'), 'normal');
       assert.equal(await page.locator('details.admin-user-menu').count(), 1);
+      if (name === 'job-edit.html') {
+        assert.equal(await page.locator('[name="job[print_type_code]"]:visible').count(), 0, 'An FDM-only shop needs no print-type choice.');
+        assert.equal(await page.locator('[name="job[resin_volume_ml]"]:visible').count(), 0, 'An FDM job hides unused resin measurements.');
+      }
       if (smallListFiles.has(name)) {
         assert.equal(await page.getByRole('navigation', { name: /^Pagination (top|bottom)$/ }).count(), 0, `${name}: small lists have no pagination UI.`);
         assert.equal(await page.locator('select[name="per_page"]').count(), 0, `${name}: small lists have no page-size selector.`);

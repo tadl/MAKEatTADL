@@ -105,8 +105,10 @@ module Development
         [name, Category.order(:id).find_by(name: name) || Category.create!(name: name, position: position)]
       end
       @print_types = %w[fdm resin].each_with_index.to_h do |code, position|
-        [code, PrintType.find_or_create_by!(code: code) { |record| record.name = code.upcase; record.position = position }]
+        [code, PrintType.find_or_create_by!(code: code) { |record| record.assign_attributes(name: code.upcase, position: position, active: code == "fdm") }]
       end
+      @print_types.select! { |_code, type| type.active? }
+      raise Error, "Enable FDM or resin to generate demo jobs." if @print_types.empty?
       @colors = [ ["demo_blue", "Demo Blue", "#49688e"], ["demo_teal", "Demo Teal", "#07846c"],
         ["demo_white", "Demo White", "#ffffff"], ["multiple", "Multiple", nil] ].map.with_index do |(code, name, rgb), position|
         FilamentColor.find_or_create_by!(code: code) { |record| record.assign_attributes(name: name, rgb: rgb, position: position, active: true) }
@@ -144,7 +146,7 @@ module Development
           { name: "Demo #{name}", active: true, scanner: scan, fdm_printer: fdm, resin_printer: resin, position: position }, "location:#{code}")
       end
       @printers = @locations.flat_map do |location|
-        %w[fdm resin].filter_map do |code|
+        @print_types.keys.filter_map do |code|
           next unless location.public_send("#{code}_printer?")
           owned_record(Printer, { name: "#{location.name} #{code.upcase}" },
             { pickup_location: location, print_type: @print_types.fetch(code), printer_model: "Synthetic #{code.upcase} printer",
@@ -233,7 +235,8 @@ module Development
       scan = index % 5 == 0
       category_name = scan ? "Patron" : %w[Patron Patron Patron Patron Patron Staff Staff Fidget Fidget Assistive][(index / 3) % 10]
       category_name = "Staff" if status_code == "ongoing"
-      resin = !scan && %w[Patron Staff].include?(category_name) && index % 4 == 0
+      resin = @print_types.key?("resin") && %w[Patron Staff].include?(category_name) && index % 4 == 0
+      resin = true unless @print_types.key?("fdm")
       model = scan || resin ? nil : @models[index % @models.size]
       quantity = [1, 1, 2, 3, 5, 10][index % 6]
       dates = job_dates(index, status_code)

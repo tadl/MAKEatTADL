@@ -49,7 +49,7 @@
                   </tr>
                 <% end %>
                 <!-- Print Type (PrintJob only) -->
-                <% if @job.is_a?(PrintJob) && @job.print_type %>
+                <% if @job.is_a?(PrintJob) && @job.print_type&.show_on_job? %>
                   <tr>
                     <th class="text-secondary fw-semibold">
                       <i class="bi bi-award me-1"></i> Print Type

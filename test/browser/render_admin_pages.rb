@@ -50,6 +50,7 @@ class AdminBrowserPagesTest < ActionDispatch::IntegrationTest
     FileUtils.mkdir_p(@directory)
     @pages = {}
     ensure_base_lookups!
+    PrintType.find_by!(code: "resin").update!(active: false)
 
     @staff = create_staff_user(email: "morgan@example.com", name: "Morgan Example", admin: true)
     @staff.update!(avatar_url: "https://example.org/synthetic-avatar.png", theme: "system", ui_density: "normal")

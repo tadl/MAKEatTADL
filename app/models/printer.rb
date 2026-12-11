@@ -1,5 +1,6 @@
 # app/models/printer.rb
 class Printer < ApplicationRecord
+  include SelectablePrintType
   self.ignored_columns += %w[public]
 
   audited

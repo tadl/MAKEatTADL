@@ -10,7 +10,8 @@ class PortalController < ApplicationController
   before_action :load_patron, only: %i[dashboard show create_message attach_model_files]
   before_action :load_job,    only: %i[show create_message attach_model_files]
   before_action :require_scanning_available, only: %i[submit_scan create_scan_job]
-  helper_method :scanning_available?
+  before_action :require_printing_available, only: %i[submit_print create_print_job]
+  helper_method :scanning_available?, :printing_available?
 
   # Public landing page
   def home
@@ -92,7 +93,7 @@ class PortalController < ApplicationController
       return render :submit_staff, status: :unprocessable_content
     end
 
-    # FIDGET & ASSISTIVE: force FDM & attach chosen model
+    # Catalog requests prefer FDM when the service offers it.
     if @printable_models
       model_id = Integer(params.dig(:job, :printable_model_id), exception: false)
       pm = @printable_models.find_by(id: model_id)
@@ -101,7 +102,7 @@ class PortalController < ApplicationController
         return render form_template_for(@type), status: :unprocessable_content
       end
 
-      @job.print_type = PrintType.find_by!(code: 'fdm')
+      @job.print_type_code = PrintType.catalog_default_code
       @job.printable_model = pm
 
       # Pre-fill single-copy weight and default quantity
@@ -279,6 +280,18 @@ class PortalController < ApplicationController
     redirect_to root_path, alert: "3D scanning is currently unavailable.", status: :see_other
   end
 
+  def require_printing_available
+    return if printing_available?
+
+    redirect_to root_path, alert: "3D printing is currently unavailable.", status: :see_other
+  end
+
+  def printing_available?
+    return @printing_available if defined?(@printing_available)
+
+    @printing_available = PrintType.active.exists?
+  end
+
   def valid_email?(email)
     email.present? && email.match?(EMAIL_REGEX)
   end
@@ -417,7 +430,6 @@ class PortalController < ApplicationController
       :filament_color,
       :notes,
       :pickup_location,
-      :print_type,
       :quantity,
       :slicer_weight,
       model_files: []

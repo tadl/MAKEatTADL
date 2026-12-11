@@ -92,6 +92,10 @@ create operational records for your installation:
 - Add at least one active pickup location, with the scanner/FDM/resin flags that
   match the services available there.
 - Add any printers that should be assignable to jobs.
+- In **Print types**, use **Active** to enable a process. FDM starts enabled and
+  resin starts disabled. New jobs and printers use the sole active type automatically.
+  Disabling a type keeps existing jobs, printers, and statistics intact. Disabling
+  every type closes print intake until an administrator enables one again.
 - Add or deactivate filament colors beyond the seeded black and white defaults.
 
 ---

@@ -304,8 +304,11 @@ module Admin
 
     def load_form_options
       load_filter_options
-      @printers = Printer.reorder(:name)
-      @print_types = PrintType.reorder(:name)
+      @print_types = PrintType.choices_for(@job.print_type_code_in_database)
+      available_codes = @print_types.select(&:active?).map(&:code)
+      available_codes << nil if available_codes.any? # Legacy printers can have no recorded process.
+      @printers = Printer.where(print_type_code: available_codes)
+        .or(Printer.where(id: @job.assigned_printer_id_in_database)).reorder(:name)
       @colors = FilamentColor.active.reorder(:name)
       @patrons = Patron.order(:name, :email) if @job.new_record?
       @active_locations = PickupLocation.active.reorder(:name)
@@ -325,7 +328,7 @@ module Admin
       @job.printable_model = @selected_model
       @job.quantity = 1 if @job.quantity.blank?
       @job.slicer_weight = @selected_model.weight_grams if @job.slicer_weight.blank?
-      @job.print_type = PrintType.find_by!(code: "fdm") if @job.print_type.blank?
+      @job.print_type_code ||= PrintType.catalog_default_code
       @job.model_files.attach(@selected_model.model_file.blob) if attach && @selected_model.model_file.attached?
     end
 
