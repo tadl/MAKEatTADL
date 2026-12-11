@@ -32,7 +32,7 @@ The existing patron-update permission is preserved through explicit update autho
 
 | Existing surface | Replacement contract |
 | --- | --- |
-| Dashboard | Status counts and filtered queue links; ready-for-pickup list; unread patron replies; current user's mentions; request-form links. |
+| Dashboard | Status counts and filtered queue links; ready-for-pickup list; shared Needs response queue; current user's mentions; request-form links. |
 | Job index | Active/inactive/ongoing queues; search, filters, sorting, pagination, export; permitted row and bulk actions. |
 | Job show/edit | Patron, category, status, pickup, notes; print or scan fields; computed costs displayed; immutable STI type and original request classification. |
 | Job conversation | Read tracking; staff replies and internal notes; image attachments; forced internal treatment of mentions; staff and patron notifications. |

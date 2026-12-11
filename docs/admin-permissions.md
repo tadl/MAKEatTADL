@@ -65,9 +65,7 @@ The supported values are validated by the model and database constraints.
   after signing out.
 
 Google's configured domain and hosted-domain checks remain in `StaffUser`.
-`GOOGLE_DOMAIN` must be configured to enforce an organization boundary: an empty
-value leaves domain filtering disabled. The UI port does not change the
-existing Google identity acceptance rules.
+Production requires `GOOGLE_DOMAIN`. A missing or blank value denies staff sign-in.
 
 ## Protected fields and exports
 
@@ -113,6 +111,8 @@ Adding model files to a scan must preserve its `ScanJob` identity.
 Conversation mentions force a staff-only note. Public replies notify the
 patron; staff notes do not. Reading a conversation marks patron messages read
 and clears only the current staff member's notifications for that conversation.
+The shared Needs response queue stays open until staff reply publicly or choose
+Mark handled. Both actions are scoped to the messages shown in that conversation.
 
 ActiveStorage currently uses ordinary signed blob URLs. Anyone holding such a
 URL can retrieve that file; the UI port does not add per-request staff/patron

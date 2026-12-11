@@ -26,6 +26,7 @@ class StaffUser < ApplicationRecord
 
     raise UnauthorizedDomainError, "missing email" if email.blank?
     raise UnauthorizedDomainError, "unverified email" if email_verified == false
+    raise UnauthorizedDomainError, "missing staff domain" if domain.blank? && Rails.env.production?
     return true if domain.blank?
 
     email_domain = email.split("@", 2).last.to_s

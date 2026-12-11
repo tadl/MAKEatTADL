@@ -110,14 +110,14 @@ adapters. Use a dedicated local test database; never point them at production.
 After preparing that test database, build assets:
 
 ```sh
-RAILS_ENV=test DATABASE_URL=postgresql:///make_at_tadl_test RBENV_VERSION=3.4.12 rbenv exec bundle exec rails assets:precompile
+RAILS_ENV=test DATABASE_URL=postgresql:///make_at_tadl_test RBENV_VERSION=3.4.13 rbenv exec bundle exec rails assets:precompile
 ```
 
 To export static overview/statistics pages for layout review:
 
 ```sh
 preview_dir="$(mktemp -d "${TMPDIR:-/tmp}/make-admin-preview.XXXXXX")"
-RAILS_ENV=test DATABASE_URL=postgresql:///make_at_tadl_test RBENV_VERSION=3.4.12 STATS_BROWSER_PAGES="$preview_dir" rbenv exec bundle exec ruby test/browser/render_stats_pages.rb
+RAILS_ENV=test DATABASE_URL=postgresql:///make_at_tadl_test RBENV_VERSION=3.4.13 STATS_BROWSER_PAGES="$preview_dir" rbenv exec bundle exec ruby test/browser/render_stats_pages.rb
 ln -s "$PWD/public/assets" "$preview_dir/assets"
 python3 -m http.server 3100 --bind 127.0.0.1 --directory "$preview_dir"
 ```
@@ -144,7 +144,7 @@ Run meaningful authorization and workflow integration tests, plus the existing
 model and service tests, using the local test database:
 
 ```sh
-RAILS_ENV=test DATABASE_URL=postgresql:///make_at_tadl_test APP_URL=http://example.test RBENV_VERSION=3.4.12 rbenv exec bundle exec rails test
+RAILS_ENV=test DATABASE_URL=postgresql:///make_at_tadl_test APP_URL=http://example.test RBENV_VERSION=3.4.13 rbenv exec bundle exec rails test
 ```
 
 The browser tests have a separate, locked npm development dependency. With
@@ -224,11 +224,18 @@ Saving a job file pre-fills curated printing settings, source-run material total
 per-copy usage, and a rounded default weight per copy. It does not copy patron
 identity, contact information, request notes, conversation messages, or the job's
 URL into printing notes. Staff can review and edit those notes before saving.
+Only the separate public description appears on public request forms.
 Cards and model details use an uploaded preview first, then a generated preview
 of the attached model. Entries without an actual model file say **No model file**
 and cannot start a reprint.
 
 ## Before accepting the branch
+
+Some older development databases have two equivalent foreign keys from
+`conversations.job_id` to `jobs.id`. Rails can dump both as identical
+`add_foreign_key` lines, which break a fresh schema load. Keep one entry in
+`db/schema.rb` and verify schema loading on an empty local test database.
+The [release checklist](admin-release.md) also covers migration from main.
 
 - With an administrator account and synthetic jobs, open **Administration →
   Automations**. Shorten a reminder interval, edit its patron message, and

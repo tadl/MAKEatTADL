@@ -23,13 +23,19 @@ to the patron. The override applies to that edit only.
 | Staff posts a public conversation reply | Adds a patron-visible message. | Message email |
 | Staff posts a staff note | Adds a message visible only to staff. | None |
 | Staff includes `@username` | Forces the message to be a staff note. Each matching staff account gets a notification and mention email. Repeated mentions in the same message notify once. | None |
-| Open a staff conversation | Marks its patron messages read for staff; marks mention notifications read only for the signed-in staff member. | None |
+| Open a staff conversation | Records the view and clears only that staff member’s mentions. The shared Needs response queue remains open. | None |
+| Public staff reply or Mark handled | Clears pending messages shown in this conversation. Later messages stay queued. | Only a public reply sends mail. |
 | Change status to Cancelled or Rejected | Adds an explanatory patron-visible message. | Message email |
 | Enter a pickup date | Archives the job. The Mark picked up action first checks the job is Ready for pickup. | None |
 
-Printer assignment and material edits use the existing model callbacks. The staff
-interface saves records normally so that status changes, pricing, audit history,
-staff attribution, and notifications continue to run at the same boundaries.
+The preview and save paths use the same job transition rules. Every edit
+checks the form revision under a row lock. An existing pickup date keeps the
+job archived. Setting a date alongside final weight records completion without
+a pickup notice. Cancellation and rejection take precedence over material
+messages. Editing measurements on closed work cannot reopen it. On active work
+the first estimate and actual measurement can still produce two notices in one
+update. A late estimate cannot move a Ready job back to Information requested.
+
 Calculated cost and staff-attribution fields cannot be supplied through the job
 edit form. Patron and job type are fixed on existing jobs; attaching scan-result
 model files keeps a scan job a scan job.
@@ -37,8 +43,9 @@ model files keeps a scan job a scan job.
 Setting estimated weight again after it already has a value recalculates its
 cost but does not send another initial quote. Likewise, subsequent actual-weight
 or resin-volume edits do not send the first-completion notification again.
-Changing status to Ready for pickup manually records finishing staff/time but
-does not itself send the material-completion message.
+Changing status to Ready for pickup manually records finishing staff and time
+and fills a missing completion date on prints and scans without sending the
+material-completion message.
 
 Ongoing jobs suppress the first-weight quote and material-completion notifications.
 Pickup-date archival, cancellation and rejection messages, and attribution still
@@ -49,7 +56,8 @@ statuses and do not process Ongoing jobs.
 
 The retained pricing rules are FDM at $0.10 per gram with a $1 minimum, and resin
 at $0.35 per milliliter with a $3 minimum. Assistive, Staff, and Fidget categories
-have a zero cost. Pricing changes are outside this interface port.
+have a zero cost. Changing category, print process or material updates the
+calculated price. Clearing a measurement removes its calculated charge.
 
 ## Scheduled maintenance
 
@@ -105,28 +113,36 @@ recheck eligibility under a job lock before acting.
 The tasks require the configured automation staff account. They set the current
 staff/audit actor to that account and restore the prior context afterward.
 Maintenance emails are delivered synchronously before a task process exits.
-Reminder timestamps are written only after successful delivery. If one task
-section fails, the batch still attempts later sections and exits with an overall
-failure. Database changes for a single job roll back if delivery raises. A mail
+Reminder timestamps are written only after successful delivery. If a job
+fails, later jobs and sections still run. The task reports a failure at the
+end. Live rules refuse to run with delivery disabled. Older jobs with a pickup
+date never receive overdue reminders or terminal actions.
+
+Database changes for a single job roll back if delivery raises. A mail
 provider can accept a message before the transaction commits, so review job and
 delivery history before manually retrying a failed section.
 
 ## Delivery, links, and inbound email
 
-Ordinary web requests queue mail with `deliver_later`. Only a web process is
-declared in the Procfile, and production does not select a persistent job adapter
-in the tracked configuration. Those jobs use Rails' default in-process queue;
-queued work is not durable across process restarts. Development uses inline
-delivery and tests use the test adapter. This port does not change that setup.
+Ordinary web requests enqueue mail in Solid Queue on the primary database.
+The queued row commits with the application write. Puma runs the supervisor,
+dispatcher and worker in production. Completed jobs are removed, and failed
+deliveries appear as a count under Administration → Automations. Connection
+refusals, connection timeouts, name resolution errors, and HTTP 429 and 503
+responses receive up to four attempts. Check provider history before retrying
+ambiguous failures. Development delivers inline and tests use the test adapter.
 
-Receipt and conversation emails regenerate the patron's login token.
-Tokens last seven days and are consumed after successful login. The reply address
+Each rendered email receives an independent single-use link valid for seven
+days. Only the digest is stored for new links. A second email leaves prior
+unused links valid. Sign-out and account email changes revoke remaining links.
+The nightly run prunes expired grants. The reply address
 contains the conversation token, which must remain stable across interface
 changes. Staff mention emails link to the custom staff conversation.
 
-Inbound email requires a valid Mailgun signature and configured signing key,
-rejects expired or future timestamps and replayed tokens, resolves the recipient's
-conversation token, and requires the sender address to match the job's patron.
+Inbound email requires a valid Mailgun signature and configured signing key.
+The receiver rejects expired or future timestamps and acknowledges repeat
+deliveries without duplicating messages. It resolves the recipient's
+conversation token and requires the sender address to match the job's patron.
 Its created patron message follows the same Information requested → Response
 received callback as a portal reply.
 

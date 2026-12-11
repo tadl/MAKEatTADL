@@ -55,7 +55,7 @@ MAKEatTADL is a web application developed by [Traverse Area District Library (TA
 - **PostgreSQL**: Use a [currently supported release](https://www.postgresql.org/support/versioning/).
 - **Assets**: Importmap/Sprockets JavaScript and the bundled Tailwind CLI; no npm/Yarn install is required for the app.
 - **ImageMagick**: For image processing (used by ActiveStorage)
-- **libvips**: (optional, for faster image handling)
+- **libvips**: required for Active Storage photo variants
 
 #### Recommended Dev Tools
 
@@ -120,6 +120,11 @@ GOOGLE_CLIENT_SECRET=your-google-oauth-client-secret
 GOOGLE_DOMAIN=example.org
 MAILGUN_DOMAIN=your.mailgun.domain
 MAILGUN_API_KEY=your-mailgun-api-key
+MAILGUN_WEBHOOK_SIGNING_KEY=your-inbound-signing-key
+RECAPTCHA_SITE_KEY=your-site-key
+RECAPTCHA_SECRET_KEY=your-secret-key
+APP_HOST=make.example.org
+APP_PROTOCOL=https
 RAILS_MASTER_KEY=your-master-key
 SECRET_KEY_BASE=your-secret-key
 ```
@@ -244,6 +249,10 @@ docs/
 
 ## Deployment
 
+Use the [admin release checklist](docs/admin-release.md) for backup, migration,
+acceptance and rollback. Production runs Solid Queue under Puma against the
+primary database. Dokku schedules the existing nightly command separately.
+
 - Supports standard Heroku/Dokku-style deployment.
 - Tailwind is built as part of the Rails asset-precompilation task. Verify the
   asset build and normal release checks before an explicitly authorized deployment.
@@ -256,7 +265,7 @@ docs/
 - All required env vars set
 - DB running and linked
 - Storage configured
-- OAuth and Mailgun (or SMTP) set
+- Google Workspace, CAPTCHA, and inbound and outbound Mailgun settings checked
 
 ---
 
@@ -271,7 +280,7 @@ RAILS_ENV=test DATABASE_URL=postgresql:///make_at_tadl_test RBENV_VERSION=3.4.13
 Check the staff asset build using the same local test environment:
 
 ```sh
-RAILS_ENV=test DATABASE_URL=postgresql:///make_at_tadl_test RBENV_VERSION=3.4.12 rbenv exec bundle exec rails assets:precompile
+RAILS_ENV=test DATABASE_URL=postgresql:///make_at_tadl_test RBENV_VERSION=3.4.13 rbenv exec bundle exec rails assets:precompile
 ```
 
 See [admin development](docs/admin-development.md) for the custom workspace's
