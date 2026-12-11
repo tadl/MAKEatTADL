@@ -23,7 +23,12 @@
             <% next if label == "Resin used" && value.nil? && @job.print_type_code != "resin" %>
             <div><dt class="admin-muted text-sm"><%= label %></dt><dd class="mt-1 font-medium"><%= value.presence || "—" %></dd></div>
           <% end %>
-          <div class="sm:col-span-3"><dt class="admin-muted text-sm">Model URL</dt><dd class="mt-1 break-all"><% if @job.http_model_url? %><%= link_to @job.url, @job.url, target: "_blank", rel: "noopener noreferrer", class: "text-brand-700 hover:underline" %><% else %><%= @job.url.presence || "—" %><% end %></dd></div>
+          <div class="sm:col-span-3">
+            <dt class="admin-muted text-sm">Model URL</dt>
+            <dd class="mt-1 break-all">
+              <%= model_source_link(@job, css_class: "text-brand-700 hover:underline") %>
+            </dd>
+          </div>
         </dl>
       </section>
     <% else %>

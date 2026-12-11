@@ -3,14 +3,10 @@ class PrintJob < Job
   include PatronPrintLimits
   self.table_name = 'jobs'
 
-  # Sync print_type when a printer is assigned
   before_validation :sync_print_type_from_printer, if: :will_save_change_to_assigned_printer_id?
   include SelectablePrintType
 
-  # Derived costs (re)computed any time material usage changes
-  before_validation :compute_slicer_cost, if: -> { will_save_change_to_slicer_weight? }
-  before_validation :compute_actual_cost, if: -> { will_save_change_to_actual_weight? }
-  before_validation :compute_resin_cost,  if: -> { will_save_change_to_resin_volume_ml? }
+  before_validation :recalculate_prices
 
   belongs_to :assigned_printer, class_name: 'Printer', optional: true
 
@@ -53,29 +49,17 @@ class PrintJob < Job
     self.print_time_estimate = minutes
   end
 
-  def messages_for_update
-    messages = super
-    quote = first_value?(:slicer_weight)
-    completion = first_value?(:actual_weight)
-    resin_completion = first_value?(:resin_volume_ml)
-    return messages unless quote || completion || resin_completion
-    return messages if status_after_pickup == "ongoing" || (conversation.nil? && messages.empty?)
+  def resin_print?
+    (print_type_code.presence || assigned_printer&.print_type_code) == "resin"
+  end
 
-    if quote && category&.name == "Patron"
-      messages["quote"] = <<~TEXT.strip
-        Hello,
+  def calculated_slicer_cost
+    material_cost(slicer_weight)
+  end
 
-        The estimated cost for this order is $#{format('%.2f', slicer_cost)}.
-        If that sounds ok, let us know and we’ll add you to the queue.
-
-        Thank you
-      TEXT
-    end
-    messages["completion"] = completion_message("print", actual_weight) if completion
-    if resin_completion && resin_print?
-      messages["resin_completion"] = completion_message("resin print", resin_volume_ml)
-    end
-    messages
+  def calculated_actual_cost
+    material = resin_print? && resin_volume_ml.present? ? resin_volume_ml : actual_weight
+    material_cost(material)
   end
 
   private
@@ -103,89 +87,26 @@ class PrintJob < Job
   end
 
   def url_must_be_http
-    errors.add(:url, "must be a valid HTTP or HTTPS URL") if url.present? && !http_model_url?
+    errors.add(:url, "must be a valid HTTP or HTTPS URL") if url.present? && http_model_url.nil?
   end
 
   def sync_print_type_from_printer
-    return unless assigned_printer
+    self.print_type_code = assigned_printer.print_type_code if assigned_printer&.print_type_code.present?
+  end
 
-    # Keep print_type in sync
-    self.print_type_code = assigned_printer.print_type_code if assigned_printer.print_type_code.present?
-
-    # ✅ Do NOT auto-advance if job is explicitly marked as 'ongoing'
-    blocked = %w[cancelled rejected archived ready_for_pickup abandoned ongoing]
-    current = status&.code
-
-    if current.blank? || (!blocked.include?(current) && current != 'in_progress')
-      self.status = Status.find_by!(code: 'in_progress')
+  def recalculate_prices
+    rate_changed = persisted? && (will_save_change_to_category_id? || will_save_change_to_print_type_code?)
+    self.slicer_cost = calculated_slicer_cost if rate_changed || will_save_change_to_slicer_weight?
+    if rate_changed || will_save_change_to_actual_weight? || (will_save_change_to_resin_volume_ml? && resin_print?)
+      self.actual_cost = calculated_actual_cost
     end
   end
 
-  # Treat Assistive / Staff / Fidget as "free" categories
-  def free_category?
-    name = category&.name
-    name == 'Assistive' || name == 'Staff' || name == 'Fidget'
-  end
+  def material_cost(amount)
+    return if amount.nil?
+    return 0 if %w[Assistive Staff Fidget].include?(category&.name)
 
-  def resin_print?
-    (print_type&.code || assigned_printer&.print_type&.code) == 'resin'
-  end
-
-  def first_value?(field)
-    change = attribute_change_to_be_saved(field)
-    change && change.first.blank? && change.last.present?
-  end
-
-  # Single pricing helper
-  # Patron:
-  #   - FDM: $0.10/g, min $1.00
-  #   - Resin: $0.35/ml, min $3.00
-  # Assistive/Staff/Fidget: always $0.00
-  def estimated_cost_for(weight_grams_or_volume_ml)
-    return 0.00 if free_category?
-
-    w = weight_grams_or_volume_ml.to_f
-    type_code = print_type&.code || assigned_printer&.print_type&.code
-    rate, minimum = (type_code == 'resin') ? [0.35, 3.00] : [0.10, 1.00]
-    [(w * rate), minimum].max.round(2)
-  end
-
-  def compute_slicer_cost
-    self.slicer_cost = estimated_cost_for(slicer_weight)
-  end
-
-  def compute_actual_cost
-    self.actual_cost = estimated_cost_for(actual_weight)
-  end
-
-  def compute_resin_cost
-    return unless resin_print?
-    self.actual_cost = estimated_cost_for(resin_volume_ml)
-  end
-
-  def completion_message(print_label, quantity)
-    location_name = PickupLocation.find_by(code: pickup_location)&.name || pickup_location
-    <<~TEXT.strip
-      Hello,
-
-      Your #{print_label} is complete and ready for pickup at #{location_name}.
-      The total cost is $#{format('%.2f', estimated_cost_for(quantity))}.
-
-      Thank you for using our service!
-    TEXT
-  end
-
-  def send_update_message(kind, body)
-    case kind
-    when "quote"
-      update_columns(status_id: Status.find_by!(code: "information_requested").id,
-        information_requested_at: Time.current, last_quote_reminder_sent_at: nil)
-    when "completion", "resin_completion"
-      material = kind == "completion" ? actual_weight : resin_volume_ml
-      update_columns(status_id: Status.find_by!(code: "ready_for_pickup").id,
-        completion_date: completion_date.presence || Date.current, actual_cost: estimated_cost_for(material),
-        finished_by_id: finished_by_id || Current.staff_user&.id, finished_at: finished_at || Time.current)
-    end
-    super
+    rate, minimum = resin_print? ? [0.35.to_d, 3] : [0.10.to_d, 1]
+    [amount * rate, minimum].max.round(2)
   end
 end

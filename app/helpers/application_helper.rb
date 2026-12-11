@@ -1,5 +1,14 @@
 # app/helpers/application_helper.rb
 module ApplicationHelper
+  # Old jobs can contain unvalidated input. Only the parsed HTTP(S) value
+  # may become an outbound link, and a patron's URL should not be a referrer.
+  def model_source_link(job, css_class:)
+    url = job.http_model_url
+    return job.url.presence || "—" unless url
+
+    link_to url, url, target: "_blank", rel: "noopener noreferrer", class: css_class
+  end
+
   # Pages where we hide both breadcrumb & logout
   PUBLIC_PAGES = {
     'portal'  => %w[

@@ -50,17 +50,30 @@ class PatronPrintLimitsTest < ActiveSupport::TestCase
     assert_equal archived.id, @patron.jobs.active.joins(:category).where(categories: { name: "Patron" }).sole.id
   end
 
-  test "quote and completion automations that reopen archived work respect capacity before sending" do
+  test "reopening archived work with a quote or completion respects capacity before sending" do
     job = create_print_job(patron: @patron, status_code: "archived")
     create_print_job(patron: @patron)
     @limits.update!(concurrent_jobs: 1)
 
     [[:slicer_weight, 12], [:actual_weight, 11]].each do |field, value|
       assert_no_difference ["Message.count", "Audited::Audit.count"] do
-        assert_not job.reload.update(field => value)
+        assert_not job.reload.update(status: ensure_status("approved"), field => value)
+        assert_includes job.errors[:base].join, "1 active print job"
       end
       assert_equal "archived", job.reload.status.code
     end
+  end
+
+  test "historical material corrections do not reopen archived work or consume a slot" do
+    job = create_print_job(patron: @patron, status_code: "archived")
+    current = create_print_job(patron: @patron)
+    @limits.update!(concurrent_jobs: 1)
+
+    assert_no_difference "Message.count" do
+      assert job.update(slicer_weight: 12, actual_weight: 11)
+    end
+    assert_equal "archived", job.reload.status.code
+    assert_equal current, @patron.jobs.active.sole
   end
 
   test "scans, scan-origin work and internal requests use neither limit" do

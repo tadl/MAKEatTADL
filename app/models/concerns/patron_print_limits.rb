@@ -14,16 +14,7 @@ module PatronPrintLimits
     return false if Current.merging_patrons
 
     will_save_change_to_status_id? || will_save_change_to_patron_id? ||
-      will_save_change_to_category_id? || will_save_change_to_origin? || new_material_measurement?
-  end
-
-  def new_material_measurement?
-    first_value?(:slicer_weight) || first_value?(:actual_weight) || first_value?(:resin_volume_ml)
-  end
-
-  def automation_adds_to_queue?
-    # These job-edit automations set Information requested or Ready for pickup after the update.
-    !new_record? && new_material_measurement? && messages_for_update.any? { |kind, _body| %w[quote completion resin_completion].include?(kind) }
+      will_save_change_to_category_id? || will_save_change_to_origin?
   end
 
   def enforce_patron_print_limits
@@ -31,9 +22,7 @@ module PatronPrintLimits
 
     limits = PrintRequestSettings.current
     check_period = new_record? && limits.jobs_per_period.positive?
-    final_status = new_record? ? status&.code : status_after_pickup
-    check_active = limits.concurrent_jobs.positive? &&
-      (!Job::INACTIVE_STATUS_CODES.include?(final_status) || automation_adds_to_queue?)
+    check_active = limits.concurrent_jobs.positive? && !Job::INACTIVE_STATUS_CODES.include?(status&.code)
     return unless check_period || check_active
 
     requests = PrintJob.joins(:category).where(patron_id: patron_id, origin: "print", categories: { name: PATRON_CATEGORIES })
