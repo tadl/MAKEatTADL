@@ -13,6 +13,21 @@ class AdminDashboardTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "each busy panel has independent navigation with total counts" do
+    @staff.update!(per_page: 25)
+    sign_in_staff(@staff)
+    26.times do
+      job = create_print_job(status_code: "ready_for_pickup")
+      job.conversation.messages.create!(author: job.patron, body: "New question")
+    end
+    get admin_root_path(pickup_page: 2)
+    assert_response :success
+    assert_select 'section[aria-labelledby="pickup-heading"] tbody tr', count: 1
+    assert_select 'section[aria-labelledby="responses-heading"] li', count: 25
+    assert_select 'nav[aria-label^="Responses pages"] a[href*="pickup_page=2"][href*="responses_page=2"]', minimum: 2
+    assert_select 'nav[aria-label^="Mentions pages"]', count: 0
+  end
+
   test "dashboard shows ready jobs unread patron replies and only this staff user's mentions" do
     sign_in_staff(@staff)
     job = create_print_job(status_code: "ready_for_pickup")

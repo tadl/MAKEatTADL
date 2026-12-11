@@ -28,9 +28,10 @@
 <section class="admin-card overflow-hidden p-0 mb-8" aria-labelledby="pickup-heading">
   <div class="flex items-center justify-between border-b border-slate-200 px-5 py-4">
     <h2 id="pickup-heading" class="text-lg font-semibold mb-0">Ready for pickup</h2>
-    <span class="admin-badge"><%= @dashboard.ready_jobs.size %></span>
+    <span class="admin-badge"><%= @dashboard.totals[:pickup] %></span>
   </div>
   <% if @dashboard.ready_jobs.any? %>
+    <%= render "pages", panel: :pickup, position: :top %>
     <div class="overflow-x-auto">
       <table class="admin-table">
         <thead><tr><th scope="col">Job</th><th scope="col">Patron</th><th scope="col">Location</th><th scope="col">Completed</th><th scope="col">Cost</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
@@ -54,40 +55,44 @@
         </tbody>
       </table>
     </div>
+    <%= render "pages", panel: :pickup, position: :bottom %>
   <% else %>
     <p class="admin-muted px-5 py-6">No jobs are waiting for pickup.</p>
   <% end %>
 </section>
 
 <div class="grid gap-6 lg:grid-cols-2 mb-8">
-  <section class="admin-card overflow-hidden p-0" aria-labelledby="unread-heading">
+  <section class="admin-card overflow-hidden p-0" aria-labelledby="responses-heading">
     <div class="flex items-center justify-between border-b border-slate-200 px-5 py-4">
-      <h2 id="unread-heading" class="text-lg font-semibold mb-0">Unread messages</h2>
-      <span class="admin-badge"><%= @dashboard.unread_counts.values.sum %></span>
+      <h2 id="responses-heading" class="text-lg font-semibold mb-0">Needs response</h2>
+      <span class="admin-badge"><%= @dashboard.totals[:responses] %></span>
     </div>
-    <% if @dashboard.unread_counts.any? %>
+    <% if @dashboard.response_counts.any? %>
+      <%= render "pages", panel: :responses, position: :top %>
       <ul class="divide-y divide-slate-100">
-        <% @dashboard.unread_counts.each do |job_id, count| %>
+        <% @dashboard.response_counts.each do |job_id, count| %>
           <% job = @dashboard.message_jobs.fetch(job_id) %>
           <li>
             <%= link_to conversation_admin_job_path(job), class: "flex items-center justify-between gap-4 px-5 py-4 hover:bg-slate-50" do %>
               <span><span class="font-medium">Job #<%= job.id %></span><span class="admin-muted ml-2"><%= job.patron.name.presence || job.patron.email %></span></span>
-              <span class="admin-badge bg-amber-100 text-amber-900"><%= count %><span class="sr-only"> unread messages</span></span>
+              <span class="admin-badge bg-amber-100 text-amber-900"><%= count %><span class="sr-only"> messages needing a response</span></span>
             <% end %>
           </li>
         <% end %>
       </ul>
+      <%= render "pages", panel: :responses, position: :bottom %>
     <% else %>
-      <p class="admin-muted px-5 py-6">You’re caught up. No unread patron messages.</p>
+      <p class="admin-muted px-5 py-6">No patron messages need a response.</p>
     <% end %>
   </section>
 
   <section class="admin-card overflow-hidden p-0" aria-labelledby="mentions-heading">
     <div class="flex items-center justify-between border-b border-slate-200 px-5 py-4">
       <h2 id="mentions-heading" class="text-lg font-semibold mb-0">Mentions for you</h2>
-      <span class="admin-badge"><%= @dashboard.mention_counts.values.sum %></span>
+      <span class="admin-badge"><%= @dashboard.totals[:mentions] %></span>
     </div>
     <% if @dashboard.mention_counts.any? %>
+      <%= render "pages", panel: :mentions, position: :top %>
       <ul class="divide-y divide-slate-100">
         <% @dashboard.mention_counts.each do |job_id, count| %>
           <% job = @dashboard.message_jobs.fetch(job_id) %>
@@ -99,6 +104,7 @@
           </li>
         <% end %>
       </ul>
+      <%= render "pages", panel: :mentions, position: :bottom %>
     <% else %>
       <p class="admin-muted px-5 py-6">No new mentions. Use @username in a staff note to notify a colleague.</p>
     <% end %>

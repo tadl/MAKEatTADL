@@ -1,0 +1,19 @@
+<% current = @dashboard.pages.fetch(panel) %>
+<% total = @dashboard.page_counts.fetch(panel) %>
+<% if total > 1 %>
+  <% filters = request.query_parameters.slice("pickup_page", "responses_page", "mentions_page") %>
+  <% path = ->(page) { admin_root_path(filters.merge("#{panel}_page" => page, anchor: "#{panel}-heading")) } %>
+  <nav aria-label="<%= panel.to_s.humanize %> pages <%= position %>" class="flex flex-wrap items-center gap-1 px-5 py-3">
+    <%= link_to "< Prev", path.call(current - 1), class: "admin-btn px-3" if current > 1 %>
+    <% admin_pagination_pages(current_page: current, total_pages: total).each do |number| %>
+      <% if number.nil? %>
+        <span aria-hidden="true">…</span>
+      <% elsif number == current %>
+        <span aria-current="page" class="admin-btn bg-brand-700 px-3 text-white"><%= number %></span>
+      <% else %>
+        <%= link_to number, path.call(number), class: "admin-btn px-3" %>
+      <% end %>
+    <% end %>
+    <%= link_to "Next >", path.call(current + 1), class: "admin-btn px-3" if current < total %>
+  </nav>
+<% end %>

@@ -2,6 +2,14 @@
 <%= job_list_back_link %>
 <div class="mb-5 mt-2 flex flex-wrap items-center justify-between gap-3"><div><h1 class="text-3xl font-semibold tracking-tight">Job #<%= @job.id %> conversation</h1><p class="admin-muted mt-2"><%= @job.patron.name.presence || @job.patron.email %> · <%= @job.status.name %></p></div></div>
 <%= render "navigation" %>
+<% response_ids = @messages.select(&:needs_response?).map(&:id) %>
+<% if response_ids.any? %>
+  <div class="admin-card mb-5 flex flex-wrap items-center justify-between gap-3">
+    <p><strong>Needs response</strong> <span class="admin-muted">Reply to the patron or mark this conversation handled.</span></p>
+    <%= button_to "Mark handled", resolve_replies_admin_job_path(@job, **job_list_context), params: { response_ids: response_ids },
+          class: "admin-btn admin-btn-secondary", form: { data: { turbo_confirm: "Remove these messages from Needs response for all staff without emailing the patron?" } } %>
+  </div>
+<% end %>
 <div class="grid items-start gap-6 xl:grid-cols-3">
   <section class="space-y-4 xl:col-span-2" aria-label="Messages">
     <% if @messages.any? %>
@@ -18,6 +26,9 @@
     <%= form_with url: conversation_admin_job_path(@job, **job_list_context), scope: :conversation, method: :post, multipart: true, class: "space-y-5",
         data: { controller: "conversation-draft", conversation_draft_key_value: "make:staff:#{current_staff_user.id}:job:#{@job.id}:draft",
                 action: "turbo:submit-end->conversation-draft#sent" } do |f| %>
+      <% response_ids.each do |id| %>
+        <%= hidden_field_tag "conversation[response_ids][]", id, id: nil %>
+      <% end %>
       <div class="admin-field">
         <%= f.label :message_body, "Message", class: "admin-label" %>
         <%= f.text_area :message_body, value: @message.body, rows: 8, required: true,

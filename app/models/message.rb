@@ -19,6 +19,21 @@ class Message < ApplicationRecord
     where(author_type: 'Patron')
   }
 
+  scope :needing_response, -> {
+    where(author_type: "Patron", staff_note_only: false)
+      .where("messages.read_at IS NULL OR messages.response_pending")
+  }
+
+  def needs_response?
+    author_type == "Patron" && !staff_note_only? && (read_at.nil? || response_pending?)
+  end
+
+  def self.mention_names(text)
+    # Do not match the domain in an email address. Unknown standalone
+    # mentions still make a note private, including dotted usernames.
+    text.scan(/(?<![[:alnum:]_+.%\x27-])@(\w+(?:[.-][\w]+)*)/).flatten.map(&:downcase).uniq
+  end
+
   def update_read_at!
     update!(read_at: Time.current)
   end

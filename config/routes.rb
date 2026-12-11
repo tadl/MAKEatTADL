@@ -30,6 +30,7 @@ Rails.application.routes.draw do
       member do
         post :preview_messages
         get :conversation
+        post :resolve_replies
         post 'conversation', to: 'jobs#create_message', as: nil
         get :files
         post 'files', to: 'jobs#attach_files', as: nil

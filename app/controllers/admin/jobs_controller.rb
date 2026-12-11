@@ -137,17 +137,24 @@ module Admin
     def conversation
       authorize! :conversation, @job
       prepare_conversation
-      @conversation.messages.unread.find_each(&:mark_read!)
+      @conversation.mark_viewed!
       Notification.unread.where(staff_user: current_staff_user, message: @conversation.messages).find_each(&:mark_read!)
       @message = @conversation.messages.new
+    end
+
+    def resolve_replies
+      authorize! :conversation, @job
+      @job.conversation&.resolve_replies!(params.expect(response_ids: []))
+      redirect_to conversation_admin_job_path(@job, **job_list_context), notice: "Marked as handled.", status: :see_other
     end
 
     def create_message
       authorize! :conversation, @job
       prepare_conversation
-      message_params = params.expect(conversation: [:message_body, :staff_note_only, images: []])
+      message_params = params.expect(conversation: [:message_body, :staff_note_only, images: [], response_ids: []])
       body = message_params[:message_body].to_s
-      private_note = message_params[:staff_note_only] == "1" || body.match?(/@\w+/)
+      usernames = Message.mention_names(body)
+      private_note = message_params[:staff_note_only] == "1" || usernames.any?
       @message = @conversation.messages.new(body: body, author: current_staff_user, staff_note_only: private_note)
       raw_images = params[:conversation][:images]
       images = raw_images.is_a?(Array) ? raw_images.reject(&:blank?) : (raw_images.blank? ? [] : [raw_images])
@@ -157,8 +164,8 @@ module Admin
       end
       @message.images.attach(images) if images.any?
 
-      if @message.save
-        usernames = body.scan(/@(\w+)/).flatten.uniq
+      saved = Message.transaction do
+        next false unless @message.save
         domain = ENV["GOOGLE_DOMAIN"].to_s.strip
         if domain.present?
           usernames.each do |username|
@@ -169,7 +176,13 @@ module Admin
             MentionMailer.user_mentioned(staff, @message).deliver_later
           end
         end
-        JobMailer.notify_patron(@message).deliver_later unless private_note
+        unless private_note
+          @conversation.resolve_replies!(message_params[:response_ids] || [])
+          JobMailer.notify_patron(@message).deliver_later
+        end
+        true
+      end
+      if saved
         redirect_to conversation_admin_job_path(@job, **job_list_context), notice: private_note ? "Staff note added." : "Message sent.", status: :see_other
       else
         render :conversation, status: :unprocessable_content

@@ -47,6 +47,47 @@ class AdminConversationsTest < ActionDispatch::IntegrationTest
     assert @job.conversation.messages.last.staff_note_only?
   end
 
+  test "an email address stays public while standalone mentions remain private" do
+    recipient = create_staff_user(email: "example@example.com")
+    with_env("GOOGLE_DOMAIN" => "example.com") do
+      post conversation_admin_job_path(@job), params: { conversation: { message_body: "Email help@example.org" } }
+      reply = @job.conversation.messages.last
+      assert_not reply.staff_note_only?
+      assert_empty reply.notifications
+      assert_enqueued_email_with JobMailer, :notify_patron, args: [reply]
+
+      post conversation_admin_job_path(@job), params: { conversation: { message_body: "Email help@example.org (@example)" } }
+      note = @job.conversation.messages.last
+      assert note.staff_note_only?
+      assert_equal [recipient.id], note.notifications.pluck(:staff_user_id)
+    end
+  end
+
+  test "views and notes keep follow-up open, replies resolve only messages shown on that job" do
+    first = @job.conversation.messages.create!(body: "Question", author: @job.patron)
+    get conversation_admin_job_path(@job)
+    assert_select 'input[name="conversation[response_ids][]"][value=?]', first.id
+    assert_select 'input[name="response_ids[]"][value=?]', first.id
+    other_staff = create_staff_user
+    assert_equal 1, StaffDashboard.new(staff_user: other_staff).response_counts[@job.id]
+    post conversation_admin_job_path(@job), params: { conversation: {
+      message_body: "Checking", staff_note_only: "1", response_ids: [first.id] } }
+    assert_equal 1, StaffDashboard.new(staff_user: other_staff).response_counts[@job.id]
+    other = create_print_job
+    unrelated = other.conversation.messages.create!(body: "Different job", author: other.patron)
+    later = @job.conversation.messages.create!(body: "Another question", author: @job.patron)
+    post conversation_admin_job_path(@job), params: { conversation: {
+      message_body: "Answer", response_ids: [first.id, unrelated.id] } }
+    assert_equal [later.id], @job.conversation.messages.needing_response.ids
+    assert_no_enqueued_emails do
+      post resolve_replies_admin_job_path(@job), params: { response_ids: [later.id, unrelated.id] }
+    end
+    assert_redirected_to conversation_admin_job_path(@job)
+    get conversation_admin_job_path(@job)
+    assert_select 'input[name="response_ids[]"]', count: 0
+    assert_equal({ other.id => 1 }, StaffDashboard.new(staff_user: other_staff).response_counts)
+  end
+
   test "mentions force a private note and notify each matched staff user only once" do
     recipient = create_staff_user(email: "specialist@example.com")
     with_env("GOOGLE_DOMAIN" => "example.com") do

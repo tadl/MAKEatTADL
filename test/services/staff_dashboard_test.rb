@@ -17,7 +17,7 @@ class StaffDashboardTest < ActiveSupport::TestCase
 
     assert_equal 1, dashboard.job_counts[job.status_id]
     assert_equal [job.id], dashboard.ready_jobs.map(&:id)
-    assert_equal({ job.id => 2 }, dashboard.unread_counts)
+    assert_equal({ job.id => 2 }, dashboard.response_counts)
     assert_equal({ job.id => 1 }, dashboard.mention_counts)
     assert_equal job.patron, dashboard.message_jobs.fetch(job.id).patron
     assert_equal "Woodmere", dashboard.pickup_location_names[job.pickup_location]
