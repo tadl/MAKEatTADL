@@ -10,13 +10,13 @@ class AdminJobContributionsTest < ActionDispatch::IntegrationTest
 
   test "quotes, printer assignments, and correspondence credit each staff member once" do
     job = create_print_job
-    patch admin_job_path(job), params: { job: { slicer_weight: 22 } }
+    patch admin_job_path(job), params: { job_revision: JobMessageOverride.revision(job.reload), job: { slicer_weight: 22 } }
     assert_redirected_to admin_job_path(job)
     assert_equal [@staff], job.contributors.to_a
 
     sign_in(@colleague)
     printer = Printer.create!(name: "Test printer", pickup_location: ensure_pickup_location)
-    patch admin_job_path(job), params: { job: { assigned_printer_id: printer.id } }
+    patch admin_job_path(job), params: { job_revision: JobMessageOverride.revision(job.reload), job: { assigned_printer_id: printer.id } }
     assert_redirected_to admin_job_path(job)
     post conversation_admin_job_path(job), params: { conversation: { message_body: "Ready for a test print." } }
     assert_response :redirect
@@ -35,9 +35,9 @@ class AdminJobContributionsTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_predicate job.conversation.messages.last.read_at, :present?
 
-    patch admin_job_path(job), params: { job: { assigned_printer_id: 999_999_999 } }
+    patch admin_job_path(job), params: { job_revision: JobMessageOverride.revision(job.reload), job: { assigned_printer_id: 999_999_999 } }
     assert_response :unprocessable_content
-    patch admin_job_path(job), params: { job: { notes: job.notes } }
+    patch admin_job_path(job), params: { job_revision: JobMessageOverride.revision(job.reload), job: { notes: job.notes } }
     assert_response :redirect
 
     job.update_column(:status_id, Status.find_by!(code: "information_requested").id)
@@ -73,9 +73,9 @@ class AdminJobContributionsTest < ActionDispatch::IntegrationTest
     assert_response :redirect
     neighbor = create_print_job
     sign_in(@colleague)
-    patch admin_job_path(neighbor), params: { job: { notes: "Assigned intake" } }
+    patch admin_job_path(neighbor), params: { job_revision: JobMessageOverride.revision(neighbor.reload), job: { notes: "Assigned intake" } }
     assert_response :redirect
-    patch admin_job_path(shared), params: { job: { notes: "Updated the reference" } }
+    patch admin_job_path(shared), params: { job_revision: JobMessageOverride.revision(shared.reload), job: { notes: "Updated the reference" } }
     assert_response :redirect
 
     @staff.update!(admin: true)

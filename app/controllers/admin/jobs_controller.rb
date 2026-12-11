@@ -51,7 +51,7 @@ module Admin
       authorize! :update, @job
       override = submitted_message_override if params.key?(:message_override)
       saved = @job.with_lock do
-        if override&.stale_record?(@job)
+        if params[:job_revision] != JobMessageOverride.revision(@job) || override&.stale_record?(@job)
           @job.errors.add(:base, "Another update changed this job. Review the latest details and reapply your changes.")
           next false
         end
@@ -199,11 +199,7 @@ module Admin
       payload = params[key] if key
       incoming = payload.is_a?(ActionController::Parameters) ? Array(payload.permit(model_files: [])[:model_files]).reject(&:blank?) : []
       files = incoming.select { |file| file.is_a?(ActionDispatch::Http::UploadedFile) && file.tempfile&.size.to_i.positive? }
-      allowed, rejected = files.partition do |file|
-        extension = File.extname(file.original_filename.to_s).downcase
-        zip = %w[application/zip application/x-zip-compressed multipart/x-zip].include?(file.content_type.to_s.downcase)
-        %w[.stl .3mf].include?(extension) && (!zip || extension == ".3mf")
-      end
+      allowed, rejected = files.partition { |file| ModelFilePolicy.valid_upload?(file) }
 
       if allowed.any?
         @job.model_files.attach(allowed)
@@ -351,8 +347,9 @@ module Admin
       available_codes << nil if available_codes.any? # Legacy printers can have no recorded process.
       @printers = Printer.where(print_type_code: available_codes)
         .or(Printer.where(id: @job.assigned_printer_id_in_database)).reorder(:name)
-      @colors = FilamentColor.active.reorder(:name)
-      @patrons = Patron.order(:name, :email) if @job.new_record?
+      @colors = FilamentColor.active
+        .or(FilamentColor.where(code: @job.filament_color_in_database)).reorder(:name)
+      @selected_patron = @job.patron if @job.new_record?
       @active_locations = PickupLocation.active.reorder(:name)
     end
 

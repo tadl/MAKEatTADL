@@ -348,10 +348,10 @@ class AdminResourcesTest < ActionDispatch::IntegrationTest
     assert_select "select[name='job[print_type_code]']", count: 0
     assert_select "input[name='job[resin_volume_ml]']", count: 0
     assert_select "select[name='job[assigned_printer_id]'] option[value=?]", printer.id.to_s, count: 0
-    patch admin_job_path(current), params: { job: { assigned_printer_id: printer.id } }
+    patch admin_job_path(current), params: { job_revision: JobMessageOverride.revision(current.reload), job: { assigned_printer_id: printer.id } }
     assert_response :unprocessable_content
     assert_nil current.reload.assigned_printer_id
-    patch admin_job_path(current), params: { job: { print_type_code: "resin" } }
+    patch admin_job_path(current), params: { job_revision: JobMessageOverride.revision(current.reload), job: { print_type_code: "resin" } }
     assert_response :unprocessable_content
 
     get new_admin_resource_path(resource: "printers")
@@ -367,11 +367,11 @@ class AdminResourcesTest < ActionDispatch::IntegrationTest
     assert_select "select[name='job[print_type_code]'] option[selected]", text: "Resin (disabled)"
     assert_select "input[name='job[resin_volume_ml]']"
     assert_select "select[name='job[assigned_printer_id]'] option[selected]", text: printer.name
-    patch admin_job_path(historical), params: { job: { assigned_printer_id: second_printer.id } }
+    patch admin_job_path(historical), params: { job_revision: JobMessageOverride.revision(historical.reload), job: { assigned_printer_id: second_printer.id } }
     assert_response :unprocessable_content
-    patch admin_job_path(historical), params: { job: { assigned_printer_id: untyped_printer.id } }
+    patch admin_job_path(historical), params: { job_revision: JobMessageOverride.revision(historical.reload), job: { assigned_printer_id: untyped_printer.id } }
     assert_response :unprocessable_content
-    patch admin_job_path(historical), params: { job: { notes: "Checked the print" } }
+    patch admin_job_path(historical), params: { job_revision: JobMessageOverride.revision(historical.reload), job: { notes: "Checked the print" } }
     assert_response :redirect
     assert_equal "resin", historical.reload.print_type_code
     assert_equal printer, historical.assigned_printer

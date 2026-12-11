@@ -52,7 +52,7 @@ class AdminJobsTest < ActionDispatch::IntegrationTest
 
     assert_no_difference -> { job.conversation.messages.count } do
       assert_no_enqueued_emails do
-        patch admin_job_path(job), params: { job: { assigned_printer_id: printer.id, print_notify: "1" } }
+        patch admin_job_path(job), params: { job_revision: JobMessageOverride.revision(job.reload), job: { assigned_printer_id: printer.id, print_notify: "1" } }
       end
     end
     assert_redirected_to admin_job_path(job)
@@ -104,7 +104,7 @@ class AdminJobsTest < ActionDispatch::IntegrationTest
     get edit_path
     assert_select "a[href=?]", list_path, text: "← Pending jobs"
     assert_select "form[action=?]", job_path
-    patch job_path, params: { job: { status_id: Status.find_by!(code: "approved").id } }
+    patch job_path, params: { job_revision: JobMessageOverride.revision(last_job), job: { status_id: Status.find_by!(code: "approved").id } }
     assert_redirected_to job_path
     follow_redirect!
     assert_select "a[href=?]", list_path, text: "← Pending jobs"
@@ -127,7 +127,7 @@ class AdminJobsTest < ActionDispatch::IntegrationTest
     outsider = create_patron
 
     assert_enqueued_emails 1 do
-      patch admin_job_path(job), params: { job: { slicer_weight: "22", slicer_cost: "999", actual_cost: "999",
+      patch admin_job_path(job), params: { job_revision: JobMessageOverride.revision(job.reload), job: { slicer_weight: "22", slicer_cost: "999", actual_cost: "999",
         patron_id: outsider.id, type: "ScanJob", origin: "scan", started_by_id: 999 } }
     end
 
@@ -148,7 +148,7 @@ class AdminJobsTest < ActionDispatch::IntegrationTest
     job = create_print_job(status_code: "in_progress")
 
     assert_enqueued_emails 1 do
-      patch admin_job_path(job), params: { job: { actual_weight: "15.5" } }
+      patch admin_job_path(job), params: { job_revision: JobMessageOverride.revision(job.reload), job: { actual_weight: "15.5" } }
     end
 
     assert_redirected_to admin_job_path(job)
@@ -163,7 +163,7 @@ class AdminJobsTest < ActionDispatch::IntegrationTest
     job = create_print_job(status_code: "ongoing")
 
     assert_no_enqueued_emails do
-      patch admin_job_path(job), params: { job: { slicer_weight: "10", actual_weight: "12" } }
+      patch admin_job_path(job), params: { job_revision: JobMessageOverride.revision(job.reload), job: { slicer_weight: "10", actual_weight: "12" } }
     end
 
     assert_equal "ongoing", job.reload.status.code
@@ -172,7 +172,7 @@ class AdminJobsTest < ActionDispatch::IntegrationTest
 
   test "invalid updates redisplay validation errors without changing the job" do
     job = create_print_job
-    patch admin_job_path(job), params: { job: { url: "javascript:alert(1)" } }
+    patch admin_job_path(job), params: { job_revision: JobMessageOverride.revision(job.reload), job: { url: "javascript:alert(1)" } }
 
     assert_response :unprocessable_content
     assert_select "form[action='#{admin_job_path(job)}']"
@@ -180,10 +180,44 @@ class AdminJobsTest < ActionDispatch::IntegrationTest
     assert_equal "https://example.com/model", job.reload.url
   end
 
+  test "a stale or missing edit revision cannot undo another operator's pickup" do
+    job = create_print_job(status_code: "ready_for_pickup")
+    get edit_admin_job_path(job)
+    revision = css_select("input[name=job_revision]").first["value"]
+    fields = { status_id: job.status_id, pickup_date: "", notes: "Out of date" }
+    post picked_up_admin_job_path(job)
+    assert_equal "archived", job.reload.status.code
+    [revision, nil].each do |submitted|
+      assert_no_difference ["Message.count", "Audited::Audit.count"] do
+        patch admin_job_path(job), params: { job_revision: submitted, job: fields }
+      end
+      assert_response :unprocessable_content
+      assert_select "input[name=job_revision][value=?]", JobMessageOverride.revision(job)
+      assert_includes response.body, "Another update changed this job"
+      assert_equal Date.current, job.reload.pickup_date
+      assert_equal "archived", job.status.code
+      assert_nil job.notes
+    end
+  end
+
+  test "an existing job keeps its retired filament color during an unrelated edit" do
+    color = FilamentColor.create!(name: "Retired blue", code: "retired", active: true)
+    job = create_print_job(attrs: { filament_color: color.code })
+    color.update!(active: false)
+    get edit_admin_job_path(job)
+    assert_select "#job_filament_color option[selected][value=?]", color.code
+    patch admin_job_path(job), params: { job_revision: JobMessageOverride.revision(job),
+      job: { filament_color: color.code, notes: "Checked" } }
+    assert_response :redirect
+    assert_equal color.code, job.reload.filament_color
+    get edit_admin_job_path(create_print_job)
+    assert_select "#job_filament_color option[value=?]", color.code, count: 0
+  end
+
   test "malformed job parameter envelopes return bad request" do
     job = create_print_job
     ["not-an-object", "", []].each do |payload|
-      patch admin_job_path(job), params: { job: payload }, as: :json
+      patch admin_job_path(job), params: { job_revision: JobMessageOverride.revision(job.reload), job: payload }, as: :json
       assert_response :bad_request
     end
 
@@ -197,7 +231,7 @@ class AdminJobsTest < ActionDispatch::IntegrationTest
 
   test "invalid foreign IDs redisplay an input error instead of reaching database constraints" do
     job = create_print_job
-    patch admin_job_path(job), params: { job: { assigned_printer_id: 999_999_999 } }
+    patch admin_job_path(job), params: { job_revision: JobMessageOverride.revision(job.reload), job: { assigned_printer_id: 999_999_999 } }
 
     assert_response :unprocessable_content
     assert_includes response.body, "Assigned printer does not exist"
@@ -338,6 +372,9 @@ class AdminJobsTest < ActionDispatch::IntegrationTest
   test "staff pickup reports an invalid legacy URL without bypassing validation" do
     job = create_print_job(status_code: "ready_for_pickup")
     job.update_columns(url: "javascript:alert(1)")
+    get admin_job_path(job)
+    assert_response :success
+    assert_select "a[href^='javascript:']", count: 0
     original_attributes = job.attributes
 
     assert_no_difference -> { job.audits.count } do
@@ -365,7 +402,7 @@ class AdminJobsTest < ActionDispatch::IntegrationTest
         assert_response :unprocessable_content
         assert_match "1 active print job", response.body
 
-        patch admin_job_path(closed), params: { job: { status_id: ensure_status("approved").id } }
+        patch admin_job_path(closed), params: { job_revision: JobMessageOverride.revision(closed.reload), job: { status_id: ensure_status("approved").id } }
         assert_response :unprocessable_content
         assert_match "1 active print job", response.body
       end
@@ -394,7 +431,7 @@ class AdminJobsTest < ActionDispatch::IntegrationTest
         pickup_location: ensure_pickup_location.code, spray_ok: "1", notes: "A synthetic scan request" } }
     end
     scan = ScanJob.order(:id).last
-    patch admin_job_path(scan), params: { job: { type: "PrintJob", notes: "Scan updated" } }
+    patch admin_job_path(scan), params: { job_revision: JobMessageOverride.revision(scan.reload), job: { type: "PrintJob", notes: "Scan updated" } }
     assert_redirected_to admin_job_path(scan)
     assert_equal "ScanJob", scan.reload.type
   end

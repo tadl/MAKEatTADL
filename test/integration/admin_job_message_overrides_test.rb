@@ -28,7 +28,7 @@ class AdminJobMessageOverridesTest < ActionDispatch::IntegrationTest
 
     edited = { completion: "Please pick up your print at the desk.", quote: "Your price estimate is $2.10." }
     assert_enqueued_emails 2 do
-      patch admin_job_path(@job), params: { job: fields, message_override: { enabled: "1", digest: preview["digest"], messages: edited } }
+      patch admin_job_path(@job), params: { job_revision: JobMessageOverride.revision(@job.reload), job: fields, message_override: { enabled: "1", digest: preview["digest"], messages: edited } }
     end
     assert_redirected_to admin_job_path(@job)
     assert_equal "ready_for_pickup", @job.reload.status.code
@@ -52,7 +52,7 @@ class AdminJobMessageOverridesTest < ActionDispatch::IntegrationTest
     assert_no_enqueued_emails do
       post preview_messages_admin_job_path(@job), params: { job: fields }, as: :json
       assert_response :forbidden
-      patch admin_job_path(@job), params: { job: fields, message_override: { enabled: "1", messages: { rejection: "Forged" } } }
+      patch admin_job_path(@job), params: { job_revision: JobMessageOverride.revision(@job.reload), job: fields, message_override: { enabled: "1", messages: { rejection: "Forged" } } }
       assert_response :forbidden
     end
     assert_equal "pending", @job.reload.status.code
@@ -64,7 +64,7 @@ class AdminJobMessageOverridesTest < ActionDispatch::IntegrationTest
     override = { enabled: "1", digest: response.parsed_body.fetch("digest"), messages: { quote: "Quoted $2.20" } }
 
     assert_no_enqueued_emails do
-      patch admin_job_path(@job), params: { job: { slicer_weight: "31" }, message_override: override }
+      patch admin_job_path(@job), params: { job_revision: JobMessageOverride.revision(@job.reload), job: { slicer_weight: "31" }, message_override: override }
       assert_response :unprocessable_content
       assert_includes response.body, "Review the current automation messages"
       assert_select "textarea[name=?]", "message_override[messages][quote]", text: /\$3\.10/
@@ -72,7 +72,7 @@ class AdminJobMessageOverridesTest < ActionDispatch::IntegrationTest
     assert_nil @job.reload.slicer_weight
     @job.update_columns(slicer_weight: 10, slicer_cost: 1)
     assert_no_enqueued_emails do
-      patch admin_job_path(@job), params: { job: fields, message_override: override }
+      patch admin_job_path(@job), params: { job_revision: JobMessageOverride.revision(@job.reload), job: fields, message_override: override }
       assert_response :unprocessable_content
     end
     assert_equal 10, @job.reload.slicer_weight
@@ -86,15 +86,15 @@ class AdminJobMessageOverridesTest < ActionDispatch::IntegrationTest
     assert_includes response.parsed_body.dig("messages", "cancellation"), "scan request ##{scan.id}"
     override = { enabled: "1", digest: response.parsed_body.fetch("digest"), messages: { cancellation: "A custom cancellation." } }
     assert_no_enqueued_emails do
-      patch admin_job_path(scan), params: { job: fields.merge(notes: "x" * 501), message_override: override }
+      patch admin_job_path(scan), params: { job_revision: JobMessageOverride.revision(scan.reload), job: fields.merge(notes: "x" * 501), message_override: override }
       assert_response :unprocessable_content
       assert_select "textarea[name=?]", "message_override[messages][cancellation]", text: "A custom cancellation."
-      patch admin_job_path(scan), params: { job: fields, message_override: override.deep_merge(messages: { cancellation: " " }) }
+      patch admin_job_path(scan), params: { job_revision: JobMessageOverride.revision(scan.reload), job: fields, message_override: override.deep_merge(messages: { cancellation: " " }) }
       assert_response :unprocessable_content
     end
     assert_equal "pending", scan.reload.status.code
     assert_enqueued_emails 1 do
-      patch admin_job_path(scan), params: { job: fields, message_override: override }
+      patch admin_job_path(scan), params: { job_revision: JobMessageOverride.revision(scan.reload), job: fields, message_override: override }
     end
     assert_equal "A custom cancellation.", scan.conversation.messages.last.body
   end
@@ -108,7 +108,7 @@ class AdminJobMessageOverridesTest < ActionDispatch::IntegrationTest
     assert_no_enqueued_emails do
       post preview_messages_admin_job_path(@job), params: { job: fields, job_revision: revision }, as: :json
       assert_response :conflict
-      patch admin_job_path(@job), params: { job: fields, message_override: override }
+      patch admin_job_path(@job), params: { job_revision: JobMessageOverride.revision(@job.reload), job: fields, message_override: override }
       assert_response :unprocessable_content
       assert_select "#job_status_id option[selected][value=?]", @job.status_id
       assert_select 'input[name="message_override[enabled]"][checked]', count: 0
@@ -125,9 +125,9 @@ class AdminJobMessageOverridesTest < ActionDispatch::IntegrationTest
     assert_empty response.parsed_body["messages"]
     digest = response.parsed_body["digest"]
     assert_no_enqueued_emails do
-      patch admin_job_path(@job), params: { job: fields, message_override: { enabled: "1", digest: digest, messages: { quote: "Extra message" } } }
+      patch admin_job_path(@job), params: { job_revision: JobMessageOverride.revision(@job.reload), job: fields, message_override: { enabled: "1", digest: digest, messages: { quote: "Extra message" } } }
       assert_response :unprocessable_content
-      patch admin_job_path(@job), params: { job: fields, message_override: { enabled: "1", digest: digest } }
+      patch admin_job_path(@job), params: { job_revision: JobMessageOverride.revision(@job.reload), job: fields, message_override: { enabled: "1", digest: digest } }
       assert_redirected_to admin_job_path(@job)
     end
     assert_equal "ongoing", @job.reload.status.code

@@ -14,6 +14,18 @@ module Admin
       @job_counts = Job.where(patron_id: @patrons.map(&:id)).group(:patron_id).count
     end
 
+    def search
+      authorize! :create, Job
+      authorize! :read, Patron
+      @query = params[:patron_search].to_s.strip.first(254)
+      return render json: { patrons: [], more: false } if @query.length < 2
+
+      matches = filtered_patrons
+        .order(Arel.sql("LOWER(patrons.email) = ? DESC", @query.downcase), :name, :email, :id)
+        .limit(SEARCH_LIMIT + 1).select(:id, :name, :email).to_a
+      render json: { patrons: matches.first(SEARCH_LIMIT).as_json(only: %i[id name email]), more: matches.size > SEARCH_LIMIT }
+    end
+
     def show
       authorize! :read, @patron
       @page_title = @patron.name.presence || @patron.email

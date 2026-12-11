@@ -1,0 +1,25 @@
+<div class="min-w-0 sm:col-span-2" data-controller="patron-search" data-patron-search-url-value="<%= search_admin_patrons_path %>">
+  <fieldset class="admin-field" data-patron-search-target="manual">
+    <%= form.label :patron_id, "Patron number", for: "job_patron_number", class: "admin-label" %>
+    <%= form.number_field :patron_id, id: "job_patron_number", min: 1, required: true, class: "admin-input" %>
+    <p class="admin-muted text-sm">Find the number on the patron’s contact details page.</p>
+  </fieldset>
+  <fieldset class="grid min-w-0 gap-5 sm:grid-cols-2" data-patron-search-target="chooser" disabled hidden>
+    <div class="admin-field min-w-0">
+      <label class="admin-label" for="job_patron_search">Find a patron</label>
+      <input id="job_patron_search" type="search" class="admin-input" placeholder="Name or email" maxlength="254"
+        autocomplete="off" aria-describedby="job_patron_status" aria-controls="job_patron_id"
+        data-patron-search-target="query" data-action="input->patron-search#changed keydown.enter->patron-search#search:prevent">
+    </div>
+    <div class="admin-field min-w-0">
+      <%= form.label :patron_id, "Patron", class: "admin-label" %>
+      <% choices = @selected_patron ? [["#{@selected_patron.name.presence || 'Unnamed patron'} — #{@selected_patron.email}", @selected_patron.id]] : [] %>
+      <%= form.select :patron_id, choices, { include_blank: "Choose a patron" }, class: "admin-input", required: true,
+                      data: { patron_search_target: "results" }, aria: { describedby: "job_patron_status" } %>
+    </div>
+  </fieldset>
+  <p id="job_patron_status" role="status" class="admin-muted mt-1 text-sm" data-patron-search-target="status" hidden>
+    <%= @selected_patron ? "Search again to change patrons." : "Enter at least two characters, then choose a patron." %>
+  </p>
+  <%= link_to "Create a patron in a new tab", new_admin_patron_path, class: "text-sm underline", target: "_blank", rel: "noopener" %>
+</div>

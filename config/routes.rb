@@ -41,6 +41,7 @@ Rails.application.routes.draw do
     resources :patrons do
       collection do
         get :export
+        post :search
         post :bulk_destroy
       end
       member { match :merge, via: [:get, :post] }

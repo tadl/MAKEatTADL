@@ -609,6 +609,27 @@ const { chromium } = require('playwright');
     await page.setViewportSize({ width: 1440, height: 1000 });
     await preview.getByRole('button', { name: 'Zoom in', exact: true }).click();
     await preview.getByRole('button', { name: 'Reset view', exact: true }).click();
+    const patronSearchURL = origin + '/admin/patrons/search';
+    await page.route(patronSearchURL, route => {
+      assert.equal(route.request().method(), 'POST');
+      const matched = route.request().postDataJSON().patron_search === 'avery';
+      return route.fulfill({ json: { patrons: matched ? [{ id: 42, name: 'Avery Example', email: 'avery@example.com' }] : [], more: false } });
+    });
+    await page.goto(origin + '/admin/jobs/new');
+    await waitForControllers('patron-search');
+    const findPatron = page.getByRole('searchbox', { name: 'Find a patron' });
+    const choosePatron = page.getByRole('combobox', { name: 'Patron', exact: true });
+    await findPatron.fill('avery');
+    await findPatron.press('Enter');
+    await choosePatron.locator('option[value="42"]').waitFor({ state: 'attached' });
+    await choosePatron.selectOption('42');
+    assert.deepEqual(await choosePatron.evaluate(field => new FormData(field.form).getAll('job[patron_id]')), ['42']);
+    await findPatron.fill('nomatch');
+    await page.getByText('No matching patrons.', { exact: true }).waitFor();
+    assert.equal(await choosePatron.inputValue(), '', 'New searches clear a previous selection.');
+    assert.equal(await choosePatron.evaluate(field => field.validity.valueMissing), true);
+    await page.unroute(patronSearchURL);
+
     const jobPath = Object.entries(pages).find(([, name]) => name === 'job.html')[0];
     const previewUrl = origin + jobPath + '/preview_messages';
     const override = page.getByRole('checkbox', { name: 'message override', exact: true });

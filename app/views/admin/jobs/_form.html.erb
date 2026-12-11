@@ -4,11 +4,12 @@
   message_override_url_value: preview_messages_admin_job_path(@job), message_override_fields_value: JobMessageOverride::PREVIEW_FIELDS,
   message_override_labels_value: JobMessageOverride::LABELS, message_override_revision_value: JobMessageOverride.revision(@job) } if allow_override %>
 <%= form_with model: @job, scope: :job, url: @job.persisted? ? admin_job_path(@job, **job_list_context) : admin_jobs_path, multipart: true, class: "space-y-6", data: override_data do |f| %>
+  <%= hidden_field_tag :job_revision, JobMessageOverride.revision(@job) if @job.persisted? %>
   <section class="admin-card"><h2 class="mb-5 text-lg font-semibold">Request</h2><div class="grid gap-5 sm:grid-cols-2">
     <% if @job.new_record? %>
       <%= f.hidden_field :type %>
       <% if @selected_model %><%= f.hidden_field :printable_model_id %><p class="rounded-lg bg-brand-50 p-3 text-sm text-brand-800 sm:col-span-2">Using library model: <strong><%= @selected_model.name %></strong>. Its saved model file will be attached to the new job.</p><% end %>
-      <div class="admin-field sm:col-span-2"><%= f.label :patron_id, "Patron", class: "admin-label" %><%= f.select :patron_id, @patrons.map { |patron| ["#{patron.name.presence || 'Unnamed patron'} — #{patron.email}", patron.id] }, { include_blank: "Choose a patron" }, class: "admin-input", required: true %><p class="admin-muted mt-1 text-sm">Create a patron in the Patrons section first if needed.</p></div>
+      <%= render "patron_chooser", form: f %>
     <% else %>
       <div><span class="admin-label">Patron</span><p class="mt-2"><%= @job.patron.name.presence || @job.patron.email %> <span class="admin-muted">(<%= @job.patron.email %>)</span></p></div>
       <div><span class="admin-label">Job type</span><p class="mt-2"><%= @job.is_a?(ScanJob) ? "Scan" : "Print" %></p></div>
