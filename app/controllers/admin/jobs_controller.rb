@@ -3,8 +3,10 @@ require "csv"
 module Admin
   class JobsController < BaseController
     MESSAGE_IMAGE_TYPES = %w[image/jpeg image/png image/gif image/webp image/heic image/heif image/heic-sequence image/heif-sequence].freeze
+    JOB_LIST_PARAMS = %w[scope status_id category_id type pickup_location q from to sort direction page per_page].freeze
 
     before_action :load_job, except: %i[index new create export bulk_destroy]
+    helper_method :job_list_filters, :job_list_context
 
     def index
       authorize! :read, Job
@@ -46,7 +48,7 @@ module Admin
       authorize! :update, @job
       @job.assign_attributes(job_params)
       if valid_job_references? && @job.save
-        redirect_to admin_job_path(@job), notice: "Job ##{@job.id} updated."
+        redirect_to admin_job_path(@job, **job_list_context), notice: "Job ##{@job.id} updated."
       else
         load_form_options
         render :edit, status: :unprocessable_content
@@ -56,7 +58,7 @@ module Admin
     def destroy
       authorize! :destroy, @job
       @job.destroy!
-      redirect_to admin_jobs_path, notice: "Job ##{@job.id} deleted.", status: :see_other
+      redirect_to admin_jobs_path(job_list_filters), notice: "Job ##{@job.id} deleted.", status: :see_other
     end
 
     def bulk_destroy
@@ -144,7 +146,7 @@ module Admin
           end
         end
         JobMailer.notify_patron(@message).deliver_later unless private_note
-        redirect_to conversation_admin_job_path(@job), notice: private_note ? "Staff note added." : "Message sent.", status: :see_other
+        redirect_to conversation_admin_job_path(@job, **job_list_context), notice: private_note ? "Staff note added." : "Message sent.", status: :see_other
       else
         render :conversation, status: :unprocessable_content
       end
@@ -181,13 +183,13 @@ module Admin
       elsif incoming.empty?
         flash[:alert] = "Choose at least one STL or 3MF file."
       end
-      redirect_to files_admin_job_path(@job), status: :see_other
+      redirect_to files_admin_job_path(@job, **job_list_context), status: :see_other
     end
 
     def destroy_file
       authorize! :files, @job
       @job.model_files.find(params[:file_id]).purge
-      redirect_to files_admin_job_path(@job), notice: "File deleted.", status: :see_other
+      redirect_to files_admin_job_path(@job, **job_list_context), notice: "File deleted.", status: :see_other
     end
 
     def picked_up
@@ -201,7 +203,7 @@ module Admin
         @job.update!(pickup_date: Date.current)
       end
       unless picked_up
-        return redirect_to admin_job_path(@job), alert: "This job is not ready for pickup.", status: :see_other
+        return redirect_to admin_job_path(@job, **job_list_context), alert: "This job is not ready for pickup.", status: :see_other
       end
 
       redirect_to admin_root_path, notice: "Job ##{@job.id} marked as picked up and archived.", status: :see_other
@@ -212,6 +214,22 @@ module Admin
     end
 
     private
+
+    def job_list_filters
+      @job_list_filters ||= begin
+        query = request.query_parameters
+        filters = action_name == "index" ? query : query["list"]
+        if filters.is_a?(Hash)
+          filters.slice(*JOB_LIST_PARAMS).select { |_key, value| value.is_a?(String) && value.present? }
+        else
+          {}
+        end
+      end
+    end
+
+    def job_list_context
+      job_list_filters.any? ? { list: job_list_filters } : {}
+    end
 
     def load_job
       @job = Job.includes(:patron, :status, :category, :assigned_printer, :print_type, :started_by, :finished_by)

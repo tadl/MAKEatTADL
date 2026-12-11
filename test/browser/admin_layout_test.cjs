@@ -743,6 +743,18 @@ const { chromium } = require('playwright');
     await patronCell.click();
     await page.waitForURL(origin + jobPath);
 
+    const pendingList = Object.entries(pages).find(([, name]) => name === 'jobs-pending.html')[0];
+    const pendingJob = Object.entries(pages).find(([, name]) => name === 'pending-job.html')[0];
+    await page.goto(origin + '/admin/jobs');
+    await page.getByRole('link', { name: 'Pending', exact: true }).click();
+    await page.waitForURL(url => fixtureKey(url.href) === fixtureKey(pendingList));
+    await page.locator('tr').filter({ has: page.locator(`a[href="${pendingJob}"]`) }).locator('td').nth(1).click();
+    await page.waitForURL(url => fixtureKey(url.href) === fixtureKey(pendingJob));
+    await page.getByRole('link', { name: 'Files', exact: true }).click();
+    await page.getByRole('link', { name: '← Pending jobs', exact: true }).click();
+    await page.waitForURL(url => fixtureKey(url.href) === fixtureKey(pendingList));
+    assert.equal(await page.locator(`a[href="${pendingJob}"]`).count(), 1, 'Returning from Files restores the Pending list.');
+
     // Test the actual Turbo hook against a harmless synthetic HTTP endpoint.
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.goto(origin + '/admin');

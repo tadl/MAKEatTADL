@@ -8,9 +8,8 @@
 </div>
 
 <nav class="mb-5 flex flex-wrap gap-2" aria-label="Job groups">
-  <% [["Active", "active"], ["Inactive", "inactive"], ["Ongoing", "ongoing"], ["All jobs", "all"]].each do |label, value| %>
-    <% selected = (params[:scope].presence || "active") == value %>
-    <%= link_to label, admin_jobs_path(request.query_parameters.except("page").merge(scope: value)), class: "admin-btn #{selected ? 'admin-btn-primary' : 'admin-btn-secondary'}", aria: { current: selected ? "page" : nil } %>
+  <% job_group_tabs.each do |label, filters, selected| %>
+    <%= link_to label, admin_jobs_path(filters), class: "admin-btn #{selected ? 'admin-btn-primary' : 'admin-btn-secondary'}", aria: { current: selected ? "page" : nil } %>
   <% end %>
 </nav>
 
@@ -49,7 +48,7 @@
       <% @jobs.each do |job| %>
         <tr class="cursor-pointer focus-within:bg-brand-50" data-controller="row-link" data-action="click->row-link#open">
           <% if selectable %><td class="cursor-default" data-row-link-ignore><%= check_box_tag "ids[]", job.id, false, form: "bulk-jobs", aria: { label: "Select job #{job.id}" }, class: "rounded border-slate-300", data: { bulk_selection_target: "item" } %></td><% end %>
-          <th scope="row"><%= link_to "##{job.id}", admin_job_path(job), class: "font-semibold text-brand-700 hover:underline", data: { row_link_target: "link" } %></th>
+          <th scope="row"><%= link_to "##{job.id}", admin_job_path(job, **job_list_context), class: "font-semibold text-brand-700 hover:underline", data: { row_link_target: "link" } %></th>
           <td><%= job.patron.name.presence || job.patron.email %><div class="admin-muted text-xs"><%= job.patron.email %></div></td>
           <td><%= admin_status_badge(job.status) %></td>
           <td><%= job.category.name %></td><td><%= job.is_a?(ScanJob) ? "Scan" : "Print" %></td>

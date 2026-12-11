@@ -108,6 +108,7 @@ class AdminBrowserPagesTest < ActionDispatch::IntegrationTest
       attributes[:pickup_date] = Date.yesterday if status == "archived"
       example_job = create_print_job(patron: @patrons[index % @patrons.size], status_code: status,
         category_name: status == "ongoing" ? "Staff" : "Patron", attrs: attributes)
+      @pending_job = example_job if status == "pending"
       @ready_job = example_job if status == "ready_for_pickup"
     end
     create_scan_job(patron: @patrons.last,
@@ -123,6 +124,10 @@ class AdminBrowserPagesTest < ActionDispatch::IntegrationTest
     export_page(admin_jobs_path(page: last_page, per_page: 25), "jobs-last-page.html")
     export_page(admin_jobs_path(per_page: 50), "jobs-50.html")
     export_page(admin_jobs_path(per_page: 100), "jobs-100.html")
+    pending_filters = { scope: "active", status_id: @pending_job.status_id }
+    export_page(admin_jobs_path(pending_filters), "jobs-pending.html")
+    export_page(admin_job_path(@pending_job, list: pending_filters), "pending-job.html")
+    export_page(files_admin_job_path(@pending_job, list: pending_filters), "pending-job-files.html")
     export_page(admin_job_path(@job), "job.html")
     export_page(admin_job_path(@ready_job), "job-ready.html")
     export_page(edit_admin_job_path(@job), "job-edit.html")

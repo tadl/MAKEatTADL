@@ -21,19 +21,80 @@ class AdminJobsTest < ActionDispatch::IntegrationTest
     assert_select "a[href='#{admin_job_path(archived)}']", count: 0
     assert_select "a[href='#{new_admin_job_path}']", count: 0
 
-    get admin_jobs_path(type: "ScanJob", q: scan.id.to_s)
+    filters = { type: "ScanJob", q: scan.id.to_s }
+    get admin_jobs_path(filters)
     assert_response :success
-    assert_select "a[href='#{admin_job_path(scan)}']"
-    assert_select "a[href='#{admin_job_path(job)}']", count: 0
+    assert_select "a[href='#{admin_job_path(scan, list: filters)}']"
+    assert_select "th[scope=row] a", text: "##{job.id}", count: 0
 
     get admin_jobs_path(scope: "inactive")
-    assert_select "a[href='#{admin_job_path(archived)}']"
+    assert_select "a[href='#{admin_job_path(archived, list: { scope: 'inactive' })}']"
 
     get edit_admin_job_path(job)
     assert_response :success
     assert_select "input[name='job[actual_cost]']", count: 0
     assert_select "input[name='job[type]']", count: 0
     assert_select "input[name='job[patron_id]']", count: 0
+  end
+
+  test "Pending is the first job group and the other groups clear its status filter" do
+    pending_job = create_print_job
+    approved_job = create_print_job(status_code: "approved")
+    get admin_jobs_path(status_id: approved_job.status_id, q: "example.com")
+    pending_path = admin_jobs_path(scope: "active", status_id: pending_job.status_id, q: "example.com")
+    assert_select "nav[aria-label='Job groups'] a:first-child[href=?]", pending_path, text: "Pending"
+
+    get pending_path
+    assert_select "nav[aria-label='Job groups'] a[aria-current=page]", text: "Pending", count: 1
+    assert_select "th[scope=row] a", text: "##{pending_job.id}"
+    assert_select "th[scope=row] a", text: "##{approved_job.id}", count: 0
+    %w[active inactive ongoing all].each do |scope|
+      assert_select "nav[aria-label='Job groups'] a[href=?]", admin_jobs_path(scope: scope, q: "example.com")
+    end
+  end
+
+  test "a job retains the originating results across pages, sections and edits" do
+    job = create_print_job
+    24.times { job.dup.save! }
+    last_job = job.dup
+    last_job.save!
+    filters = { scope: "active", status_id: job.status_id, q: job.patron.email, type: "PrintJob",
+      pickup_location: job.pickup_location, sort: "id", direction: "asc", per_page: 25, page: 2 }
+    list_path = admin_jobs_path(filters)
+    job_path = admin_job_path(last_job, list: filters)
+
+    get list_path
+    assert_select "th[scope=row] a[data-row-link-target=link][href=?]", job_path, text: "##{last_job.id}"
+    get job_path
+    assert_select "a[href=?]", list_path, text: "← Pending jobs"
+    edit_path = edit_admin_job_path(last_job, list: filters)
+    conversation_path = conversation_admin_job_path(last_job, list: filters)
+    files_path = files_admin_job_path(last_job, list: filters)
+    [edit_path, conversation_path, files_path].each { |path| assert_select "a[href=?]", path }
+    get files_path
+    assert_select "a[href=?]", list_path, text: "← Pending jobs"
+    get conversation_path
+    assert_select "form[action=?]", conversation_path
+    post conversation_path, params: { conversation: { message_body: "Checking the print", staff_note_only: "1" } }
+    assert_redirected_to conversation_path
+    get edit_path
+    assert_select "a[href=?]", list_path, text: "← Pending jobs"
+    assert_select "form[action=?]", job_path
+    patch job_path, params: { job: { status_id: Status.find_by!(code: "approved").id } }
+    assert_redirected_to job_path
+    follow_redirect!
+    assert_select "a[href=?]", list_path, text: "← Pending jobs"
+
+    get admin_job_path(last_job)
+    assert_select "a[href=?]", admin_jobs_path, text: "← Jobs"
+  end
+
+  test "job breadcrumbs accept only scalar jobs-list filters" do
+    job = create_print_job
+    get admin_job_path(job, list: { q: "search", status_id: ["other"], host: "external.example", format: "json" })
+    assert_select "a[href=?]", admin_jobs_path(q: "search"), text: "← Filtered jobs"
+    get admin_job_path(job, list: "https://external.example")
+    assert_select "a[href=?]", admin_jobs_path, text: "← Jobs"
   end
 
   test "staff edits preserve quote automation attribution and computed costs" do

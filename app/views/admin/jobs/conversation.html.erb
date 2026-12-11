@@ -1,5 +1,5 @@
 <% content_for :title, "Conversation · Job ##{@job.id}" %>
-<%= link_to "← Jobs", admin_jobs_path, class: "admin-muted text-sm hover:underline" %>
+<%= job_list_back_link %>
 <div class="mb-5 mt-2 flex flex-wrap items-center justify-between gap-3"><div><h1 class="text-3xl font-semibold tracking-tight">Job #<%= @job.id %> conversation</h1><p class="admin-muted mt-2"><%= @job.patron.name.presence || @job.patron.email %> · <%= @job.status.name %></p></div></div>
 <%= render "navigation" %>
 <div class="grid items-start gap-6 xl:grid-cols-3">
@@ -15,7 +15,7 @@
     <% else %><div class="admin-card admin-muted py-12 text-center">No messages yet.</div><% end %>
   </section>
   <section class="admin-card"><h2 class="mb-5 text-lg font-semibold">Add a message</h2><%= render "admin/shared/errors", record: @message %>
-    <%= form_with url: conversation_admin_job_path(@job), scope: :conversation, method: :post, multipart: true, class: "space-y-5",
+    <%= form_with url: conversation_admin_job_path(@job, **job_list_context), scope: :conversation, method: :post, multipart: true, class: "space-y-5",
         data: { controller: "conversation-draft", conversation_draft_key_value: "make:staff:#{current_staff_user.id}:job:#{@job.id}:draft",
                 action: "turbo:submit-end->conversation-draft#sent" } do |f| %>
       <div class="admin-field">
