@@ -127,6 +127,7 @@ class AdminBrowserPagesTest < ActionDispatch::IntegrationTest
     export_page(admin_job_path(@ready_job), "job-ready.html")
     export_page(edit_admin_job_path(@job), "job-edit.html")
     export_page(conversation_admin_job_path(@job), "job-conversation.html")
+    export_page(conversation_admin_job_path(@ready_job), "ready-job-conversation.html")
     export_page(files_admin_job_path(@job), "job-files.html")
     export_page(new_admin_job_path, "job-new.html")
     export_page(admin_patrons_path, "patrons.html")
@@ -146,6 +147,12 @@ class AdminBrowserPagesTest < ActionDispatch::IntegrationTest
     export_page(admin_help_path, "help.html")
     export_page(submit_print_path, "public-submit-print.html")
 
+    post conversation_admin_job_path(@job), params: { conversation: {
+      message_body: "Synthetic staff note.\n@taylor check the fit before printing.", staff_note_only: "0", images: [model_upload]
+    } }
+    assert_response :unprocessable_content
+    File.write(File.join(@directory, "conversation-invalid.html"), response.body)
+
     export_attachment(@model.model_file, "synthetic-model.stl", SYNTHETIC_STL)
     export_attachment(second_model.model_file, "synthetic-model.stl", SYNTHETIC_STL)
     export_attachment(legacy_model.model_file, "synthetic-model.stl", SYNTHETIC_STL)
@@ -159,6 +166,7 @@ class AdminBrowserPagesTest < ActionDispatch::IntegrationTest
     # not application routes or authentication bypasses.
     sign_in_synthetic_staff(colleague)
     export_page(admin_jobs_path, "staff-jobs.html", fixture_path: "/__fixtures__/staff-jobs")
+    export_page(conversation_admin_job_path(@job), "staff-conversation.html", fixture_path: "/__fixtures__/staff-conversation")
     @staff.update!(theme: "dark", ui_density: "condensed")
     sign_in_synthetic_staff
     export_page(admin_jobs_path, "jobs-dark-condensed.html", fixture_path: "/__fixtures__/jobs-dark-condensed")

@@ -70,7 +70,9 @@ const { chromium } = require('playwright');
             }
             return;
           }
-          res.writeHead(303, { Location: '/admin' }).end();
+          const requestPath = new URL(req.url, 'http://example.test').pathname;
+          const destination = /^\/admin\/jobs\/\d+\/conversation$/.test(requestPath) ? requestPath : '/admin';
+          res.writeHead(303, { Location: destination }).end();
         });
         return;
       }
@@ -95,9 +97,10 @@ const { chromium } = require('playwright');
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
     const origin = `http://127.0.0.1:${server.address().port}`;
     browser = await chromium.launch({ channel: 'chrome', headless: true });
-    const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' });
+    const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' });
+    const page = await context.newPage();
     let avatarFails = false;
-    await page.route('https://example.org/synthetic-avatar.png', route => route.fulfill(avatarFails
+    await context.route('https://example.org/synthetic-avatar.png', route => route.fulfill(avatarFails
       ? { status: 404, body: '' }
       : { status: 200, contentType: 'image/png', body: fs.readFileSync(path.join(directory, 'synthetic-avatar.png')) }));
     await page.emulateMedia({ colorScheme: 'light' });
@@ -567,6 +570,110 @@ const { chromium } = require('playwright');
     await preview.getByRole('button', { name: 'Zoom in', exact: true }).click();
     await preview.getByRole('button', { name: 'Reset view', exact: true }).click();
     const jobPath = Object.entries(pages).find(([, name]) => name === 'job.html')[0];
+    const conversationPath = jobPath + '/conversation';
+    const secondConversation = Object.entries(pages).find(([, name]) => name === 'ready-job-conversation.html')[0];
+    const messageBox = page.getByRole('textbox', { name: 'Message', exact: true });
+    const staffNote = page.getByRole('checkbox', { name: /^Staff note/ });
+    const jobSections = page.locator('[aria-label="Job sections"]');
+    const firstDraft = 'Synthetic staff note.\n@taylor check the fit before printing.';
+    const secondDraft = 'A separate reply about the other job.';
+
+    async function openConversation(pathname) {
+      await page.goto(origin + pathname);
+      await waitForControllers('conversation-draft');
+    }
+
+    await openConversation(conversationPath);
+    await messageBox.fill(firstDraft);
+    await staffNote.check();
+    for (const [label, suffix] of [['Edit job', '/edit'], ['Files', '/files'], ['Overview', ''], ['Conversation', '/conversation']]) {
+      await jobSections.getByRole('link', { name: label, exact: true }).click();
+      await page.waitForURL(origin + jobPath + suffix);
+    }
+    await waitForControllers('conversation-draft');
+    assert.equal(await messageBox.inputValue(), firstDraft);
+    assert.equal(await staffNote.isChecked(), true, 'An internal draft keeps its visibility.');
+
+    await openConversation(secondConversation);
+    assert.equal(await messageBox.inputValue(), '');
+    assert.equal(await staffNote.isChecked(), false);
+    await messageBox.fill(secondDraft);
+
+    await openConversation('/__fixtures__/staff-conversation');
+    assert.equal(await messageBox.inputValue(), '', 'Another staff account cannot see the first account’s draft.');
+    const colleagueDraft = 'Synthetic reply from another staff account.';
+    await messageBox.fill(colleagueDraft);
+    await openConversation(conversationPath);
+    assert.equal(await messageBox.inputValue(), firstDraft);
+    assert.equal(await staffNote.isChecked(), true);
+    await openConversation(secondConversation);
+    assert.equal(await messageBox.inputValue(), secondDraft);
+    await messageBox.fill('');
+    await page.reload();
+    await waitForControllers('conversation-draft');
+    assert.equal(await messageBox.inputValue(), '', 'Deleting all text clears this job’s draft.');
+
+    await openConversation(conversationPath);
+    await page.route(origin + conversationPath, route => {
+      if (route.request().method() !== 'POST') return route.continue();
+      return route.fulfill({ status: 422, contentType: 'text/html', path: path.join(directory, 'conversation-invalid.html') });
+    });
+    const sendMessage = page.getByRole('button', { name: 'Send message' });
+    await staffNote.uncheck();
+    await sendMessage.click();
+    await page.getByText(/must be nonempty JPEG/).waitFor();
+    assert.equal(await messageBox.inputValue(), firstDraft);
+    assert.equal(await staffNote.isChecked(), true);
+    await openConversation(conversationPath);
+    assert.equal(await messageBox.inputValue(), firstDraft, 'A rejected send leaves the draft saved.');
+    assert.equal(await staffNote.isChecked(), true, 'The draft keeps staff-only visibility enforced for a mention.');
+    await page.unroute(origin + conversationPath);
+
+    // An expired session can also return a 303 and then a successful HTML page.
+    await page.route(origin + conversationPath, route => route.request().method() === 'POST'
+      ? route.fulfill({ status: 303, headers: { Location: '/admin' } })
+      : route.continue());
+    await sendMessage.click();
+    await page.waitForURL(origin + '/admin');
+    await page.unroute(origin + conversationPath);
+    await openConversation(conversationPath);
+    assert.equal(await messageBox.inputValue(), firstDraft, 'An interrupted session keeps the draft.');
+
+    const newerDraft = 'A newer note written in another tab.\nConfirm the measurements.';
+    const anotherTab = await context.newPage();
+    await anotherTab.goto(origin + conversationPath);
+    await anotherTab.waitForFunction(() => document.querySelector('textarea').value !== '');
+    let allowSend;
+    const pending = new Promise(resolve => { allowSend = resolve; });
+    await page.route(origin + conversationPath, async route => {
+      if (route.request().method() === 'POST') await pending;
+      await route.continue();
+    });
+    const pendingForm = await messageBox.elementHandle();
+    const queued = page.waitForRequest(request => request.method() === 'POST' && request.url() === origin + conversationPath);
+    const sending = sendMessage.click();
+    await queued;
+    try {
+      await anotherTab.getByRole('textbox', { name: 'Message', exact: true }).fill(newerDraft);
+    } finally {
+      allowSend();
+    }
+    await sending;
+    await page.waitForFunction(element => !element.isConnected, pendingForm);
+    await page.unroute(origin + conversationPath);
+    await anotherTab.close();
+    await openConversation(conversationPath);
+    assert.equal(await messageBox.inputValue(), newerDraft, 'An earlier send cannot clear a newer draft.');
+
+    const sentForm = await messageBox.elementHandle();
+    await sendMessage.click();
+    await page.waitForFunction(element => !element.isConnected, sentForm);
+    await openConversation(conversationPath);
+    assert.equal(await messageBox.inputValue(), '', 'A successful send clears the matching draft.');
+    assert.equal(await staffNote.isChecked(), false);
+    await openConversation('/__fixtures__/staff-conversation');
+    assert.equal(await messageBox.inputValue(), colleagueDraft, 'Sending clears only the sender’s draft.');
+
     await page.goto(origin + jobPath);
     const saveModel = page.getByRole('link', { name: 'Save to model library', exact: true });
     assert.equal(await saveModel.count(), 1, 'Job overview exposes the model-library action.');
@@ -829,7 +936,7 @@ const { chromium } = require('playwright');
     assert.deepEqual(nativeDialogs, [], 'No browser-native confirm or alert dialogs are used.');
     assert.deepEqual(errors, []);
     assert.ok(confirmationCount >= 14, 'Every exported administrative confirmation surface is exercised.');
-    console.log(`Staff layouts passed: ${htmlPages.length} desktop/mobile pages, user-menu/appearance/avatars, pagination/page sizes/bulk selection, ${confirmationCount} branded confirmations, CAPTCHA token submission/failure/timeouts/late-token and validation retries, clickable rows, thumbnails, Turbo navigation, and live STL controls.`);
+    console.log(`Staff layouts passed: ${htmlPages.length} desktop/mobile pages, user-menu/appearance/avatars, pagination/page sizes/bulk selection, ${confirmationCount} branded confirmations, CAPTCHA token submission/failure/timeouts/late-token and validation retries, clickable rows, conversation drafts, thumbnails, Turbo navigation, and live STL controls.`);
   } finally {
     if (browser) await browser.close();
     if (server) await new Promise(resolve => server.close(resolve));

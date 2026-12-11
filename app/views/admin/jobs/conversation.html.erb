@@ -15,11 +15,27 @@
     <% else %><div class="admin-card admin-muted py-12 text-center">No messages yet.</div><% end %>
   </section>
   <section class="admin-card"><h2 class="mb-5 text-lg font-semibold">Add a message</h2><%= render "admin/shared/errors", record: @message %>
-    <%= form_with url: conversation_admin_job_path(@job), scope: :conversation, method: :post, multipart: true, class: "space-y-5" do |f| %>
-      <div class="admin-field"><%= f.label :message_body, "Message", class: "admin-label" %><%= f.text_area :message_body, value: @message.body, rows: 8, required: true, class: "admin-input", placeholder: "Write a reply or staff note…" %></div>
-      <label class="flex items-start gap-3"><%= f.check_box :staff_note_only, checked: @message.staff_note_only?, class: "mt-1 rounded border-slate-300" %><span class="text-sm">Staff note<span class="admin-muted mt-1 block">Visible only to staff. Using @username automatically makes a message a staff note and notifies that person.</span></span></label>
-      <div class="admin-field"><%= f.label :images, "Attachments", class: "admin-label" %><%= f.file_field :images, multiple: true, accept: "image/*", class: "admin-input" %></div>
+    <%= form_with url: conversation_admin_job_path(@job), scope: :conversation, method: :post, multipart: true, class: "space-y-5",
+        data: { controller: "conversation-draft", conversation_draft_key_value: "make:staff:#{current_staff_user.id}:job:#{@job.id}:draft",
+                action: "turbo:submit-end->conversation-draft#sent" } do |f| %>
+      <div class="admin-field">
+        <%= f.label :message_body, "Message", class: "admin-label" %>
+        <%= f.text_area :message_body, value: @message.body, rows: 8, required: true,
+            class: "admin-input", placeholder: "Write a reply or staff note…",
+            data: { conversation_draft_target: "body", action: "input->conversation-draft#save" } %>
+      </div>
+      <label class="flex items-start gap-3">
+        <%= f.check_box :staff_note_only, checked: @message.staff_note_only?, class: "mt-1 rounded border-slate-300",
+            data: { conversation_draft_target: "staffNote", action: "change->conversation-draft#save" } %>
+        <span class="text-sm">Staff note<span class="admin-muted mt-1 block">Visible only to staff. Using @username automatically makes a message a staff note and notifies that person.</span></span>
+      </label>
+      <div class="admin-field">
+        <%= f.label :images, "Attachments", class: "admin-label" %>
+        <%= f.file_field :images, multiple: true, accept: "image/*", class: "admin-input", aria: { describedby: "draft-attachments-hint" } %>
+        <p id="draft-attachments-hint" class="admin-muted text-sm">If you leave before sending, reselect your attachments when you return.</p>
+      </div>
       <%= f.submit "Send message", class: "admin-btn admin-btn-primary" %>
+      <p role="status" class="admin-muted text-sm empty:hidden" data-conversation-draft-target="status"></p>
     <% end %>
   </section>
 </div>
