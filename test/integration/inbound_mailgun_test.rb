@@ -42,15 +42,31 @@ class InboundMailgunTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "mailgun inbound webhook rejects replayed deliveries" do
+  test "an already committed Mailgun delivery is acknowledged without creating a second message" do
     with_env("MAILGUN_WEBHOOK_SIGNING_KEY" => "test-signing-key") do
       params = signed_mailgun_params(timestamp: Time.current.to_i.to_s, token: "repeat-token")
 
       post "/inbound/mailgun", params: params
       assert_response :success
 
-      post "/inbound/mailgun", params: params
-      assert_response :unauthorized
+      assert_no_difference ["Message.count", "MailgunDelivery.count"] do
+        post "/inbound/mailgun", params: params
+        assert_response :success
+      end
+    end
+  end
+
+  test "only an authenticated delivery claims a receipt" do
+    with_env("MAILGUN_WEBHOOK_SIGNING_KEY" => "test-signing-key") do
+      delivery = signed_mailgun_params
+      assert_no_difference ["MailgunDelivery.count", "Message.count"] do
+        post "/inbound/mailgun", params: delivery.merge(signature: "invalid")
+        assert_response :unauthorized
+      end
+      assert_difference ["MailgunDelivery.count", "Message.count"], 1 do
+        post "/inbound/mailgun", params: delivery
+        assert_response :success
+      end
     end
   end
 

@@ -171,6 +171,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_180000) do
     t.check_constraint "origin::text = ANY (ARRAY['print'::character varying::text, 'scan'::character varying::text])", name: "jobs_origin_check"
   end
 
+  create_table "mailgun_deliveries", id: { type: :string, limit: 64 }, force: :cascade do |t|
+    t.datetime "expires_at", null: false
+    t.index ["expires_at"], name: "index_mailgun_deliveries_on_expires_at"
+  end
+
   create_table "messages", force: :cascade do |t|
     t.bigint "conversation_id", null: false
     t.string "author_type", null: false
