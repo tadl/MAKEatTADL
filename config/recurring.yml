@@ -1,0 +1,3 @@
+# Dokku runs the existing nightly task. Do not start a duplicate scheduler.
+production: {}
+test: {}

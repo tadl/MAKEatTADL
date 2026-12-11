@@ -63,6 +63,9 @@ jobs:
       - name: Check eager loading
         run: bundle exec rails zeitwerk:check
 
+      - name: Validate the queue configuration
+        run: bundle exec rails solid_queue:check
+
       - name: Run Rails tests
         run: bundle exec rails test
 
