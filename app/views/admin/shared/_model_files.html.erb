@@ -9,7 +9,7 @@
         <% if File.extname(file.filename.to_s).downcase == ".stl" %>
           <details class="mt-4" data-controller="stl-preview" data-stl-preview-url-value="<%= file_url %>" data-action="toggle->stl-preview#toggle">
             <summary class="w-fit cursor-pointer text-sm font-medium text-brand-700">3D preview</summary>
-            <div class="stlviewer relative mt-3 h-80 w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-50" data-file-url="<%= file_url %>" data-stl-preview-target="canvas" aria-label="Interactive 3D preview of <%= file.filename %>"></div>
+            <div class="stlviewer relative mt-3 h-88 max-h-[75svh] w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-50 sm:h-96" data-file-url="<%= file_url %>" data-stl-preview-target="canvas" aria-label="Interactive 3D preview of <%= file.filename %>"></div>
             <p class="admin-muted mt-2 text-xs" data-stl-preview-target="status" role="status">Open to load the preview. Drag to rotate; scroll to zoom.</p>
           </details>
         <% end %>
