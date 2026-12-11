@@ -292,7 +292,7 @@ class AdminJobsTest < ActionDispatch::IntegrationTest
   test "staff cannot pick up jobs that are not ready" do
     jobs = [create_print_job, create_scan_job(status_code: "in_progress"), create_print_job(status_code: "cancelled")]
     jobs.each do |job|
-      original_attributes = job.attributes
+      original_attributes = job.reload.attributes
       assert_no_difference -> { job.audits.count } do
         assert_no_enqueued_emails { post picked_up_admin_job_path(job) }
       end
@@ -325,7 +325,7 @@ class AdminJobsTest < ActionDispatch::IntegrationTest
   test "staff pickup reports an inactive pickup location without changing the job" do
     job = create_print_job(status_code: "ready_for_pickup")
     ensure_pickup_location.update!(active: false)
-    original_attributes = job.attributes
+    original_attributes = job.reload.attributes
 
     assert_no_difference -> { job.audits.count } do
       assert_no_enqueued_emails { post picked_up_admin_job_path(job) }
@@ -340,7 +340,7 @@ class AdminJobsTest < ActionDispatch::IntegrationTest
   test "an existing pickup date is preserved even if a legacy job is still marked ready" do
     job = create_print_job(status_code: "ready_for_pickup")
     job.update_columns(pickup_date: Date.yesterday)
-    original_attributes = job.attributes
+    original_attributes = job.reload.attributes
 
     assert_no_difference -> { job.audits.count } do
       post picked_up_admin_job_path(job)
@@ -375,7 +375,7 @@ class AdminJobsTest < ActionDispatch::IntegrationTest
     get admin_job_path(job)
     assert_response :success
     assert_select "a[href^='javascript:']", count: 0
-    original_attributes = job.attributes
+    original_attributes = job.reload.attributes
 
     assert_no_difference -> { job.audits.count } do
       assert_no_enqueued_emails { post picked_up_admin_job_path(job) }

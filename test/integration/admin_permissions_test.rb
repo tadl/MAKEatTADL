@@ -71,7 +71,7 @@ class AdminPermissionsTest < ActionDispatch::IntegrationTest
       end
 
       jobs.each do |job|
-        original_attributes = job.attributes
+        original_attributes = job.reload.attributes
         assert_no_difference -> { job.audits.count } do
           assert_no_enqueued_jobs { post picked_up_admin_job_path(job) }
         end
