@@ -593,6 +593,10 @@ const { chromium } = require('playwright');
     const desktopHeight = (await viewer.boundingBox()).height;
     assert.ok(desktopHeight > 320, 'The desktop 3D preview has extra vertical room.');
     await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForFunction(([frame, oldHeight]) => {
+      const canvas = frame.querySelector('canvas');
+      return frame.offsetHeight < oldHeight && canvas.clientHeight === frame.clientHeight && canvas.clientWidth === frame.clientWidth;
+    }, [await viewer.elementHandle(), desktopHeight]);
     const mobileHeight = (await viewer.boundingBox()).height;
     assert.ok(mobileHeight > 320 && mobileHeight < desktopHeight, 'The taller preview adapts to phone screens.');
     await page.setViewportSize({ width: 1440, height: 1000 });
