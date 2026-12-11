@@ -26,9 +26,12 @@ class PatronMergeService
         winner.update!(name: loser.name)
       end
 
-      loser.jobs.find_each do |job|
-        job.update!(patron: winner)
-        jobs_moved += 1
+      Current.set(merging_patrons: true) do
+        # Job edits lock their job first. Let a conflicting edit finish before retrying the merge.
+        loser.jobs.lock("FOR UPDATE NOWAIT").find_each do |job|
+          job.update!(patron: winner)
+          jobs_moved += 1
+        end
       end
 
       Message.where(author_type: "Patron", author_id: loser.id).find_each do |message|
@@ -45,6 +48,8 @@ class PatronMergeService
       jobs_moved: jobs_moved,
       messages_moved: messages_moved
     )
+  rescue ActiveRecord::LockWaitTimeout
+    raise MergeError, "A job is being updated. Please try the merge again."
   end
 
   private

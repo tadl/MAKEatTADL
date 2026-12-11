@@ -264,6 +264,13 @@ const { chromium } = require('playwright');
     // Preview and Save share a form. Exercise the actual browser/Turbo submission
     // so only the confirmed Save takes the settings update path.
     await page.goto(origin + '/admin/automations');
+    await page.getByRole('link', { name: 'Settings', exact: true }).click();
+    await page.waitForURL(origin + '/admin/settings');
+    assert.equal(await page.locator('#print_request_settings_jobs_per_period').inputValue(), '0');
+    assert.equal(await page.locator('#print_request_settings_concurrent_jobs').inputValue(), '0');
+    assert.equal(await page.locator('#print_request_settings_period_days').inputValue(), '30');
+    await page.getByRole('link', { name: 'Automations', exact: true }).click();
+    await page.waitForURL(origin + '/admin/automations');
     const quoteMessage = page.locator('textarea[name="automation_policy[quote_reminder_message]"]');
     const wording = 'The estimate is {estimate}. Please reply when you can.';
     await quoteMessage.fill(wording);

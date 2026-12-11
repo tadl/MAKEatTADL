@@ -1,5 +1,6 @@
 # app/models/print_job.rb
 class PrintJob < Job
+  include PatronPrintLimits
   self.table_name = 'jobs'
 
   # Sync print_type when a printer is assigned

@@ -302,13 +302,10 @@ class PortalController < ApplicationController
     email = p[:email].to_s.strip.downcase
     return nil unless valid_email?(email)
 
-    patron = Patron.find_or_initialize_by(email: email)
-    if patron.new_record?
-      patron.name  = "#{p[:first_name]} #{p[:last_name]}".strip
-      patron.email = email
-      return nil unless patron.save
+    patron = Patron.find_or_create_by(email: email) do |record|
+      record.name = "#{p[:first_name]} #{p[:last_name]}".strip
     end
-    patron
+    patron if patron.persisted?
   end
 
   # DRY: regenerate token & send magic link

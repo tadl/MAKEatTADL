@@ -1,0 +1,27 @@
+<% content_for :title, "Settings" %>
+<div class="admin-page-header"><h1>Settings</h1></div>
+<%= render "admin/shared/errors", record: @settings %>
+<%= form_with model: @settings, url: admin_settings_path, method: :patch, class: "space-y-6" do |form| %>
+  <%= form.hidden_field :lock_version %>
+  <section class="admin-card max-w-3xl" aria-labelledby="print-request-limits">
+    <h2 id="print-request-limits" class="mb-2 text-xl font-semibold">Print request limits</h2>
+    <p class="admin-muted mb-5 text-sm">Each patron’s custom, Assistive, and Fidget print jobs count once per request, regardless of quantity. Scans and internal staff jobs are exempt. Set either job limit to 0 for unlimited.</p>
+    <div class="grid gap-5 sm:grid-cols-2">
+      <div class="admin-field">
+        <%= form.label :jobs_per_period, "Jobs per period", class: "admin-label" %>
+        <%= form.number_field :jobs_per_period, min: 0, max: PrintRequestSettings::MAX_INTEGER, step: 1, required: true, class: "admin-input", aria: { describedby: "period-limit-help" } %>
+        <p class="admin-muted text-sm" id="period-limit-help">Counts all submissions in the rolling period, including completed and cancelled jobs.</p>
+      </div>
+      <div class="admin-field">
+        <%= form.label :period_days, "Period in days", class: "admin-label" %>
+        <%= form.number_field :period_days, min: 1, max: PrintRequestSettings::MAX_INTEGER, step: 1, required: true, class: "admin-input" %>
+      </div>
+      <div class="admin-field">
+        <%= form.label :concurrent_jobs, "Concurrent jobs", class: "admin-label" %>
+        <%= form.number_field :concurrent_jobs, min: 0, max: PrintRequestSettings::MAX_INTEGER, step: 1, required: true, class: "admin-input", aria: { describedby: "concurrent-limit-help" } %>
+        <p class="admin-muted text-sm" id="concurrent-limit-help">Maximum active jobs per patron, including jobs ready for pickup.</p>
+      </div>
+    </div>
+  </section>
+  <%= form.submit "Save settings", class: "admin-btn admin-btn-primary" %>
+<% end %>

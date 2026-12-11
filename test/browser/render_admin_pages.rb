@@ -155,6 +155,7 @@ class AdminBrowserPagesTest < ActionDispatch::IntegrationTest
     export_page(admin_resources_path(resource: "audits"), "activity.html")
     export_page(admin_stats_path, "statistics.html")
     export_page(admin_automations_path, "automations.html")
+    export_page(admin_settings_path, "settings.html")
     export_page(admin_help_path, "help.html")
     export_page(submit_print_path, "public-submit-print.html")
 

@@ -1,0 +1,12 @@
+<% limits = PrintRequestSettings.current %>
+<% if limits.jobs_per_period.positive? || limits.concurrent_jobs.positive? %>
+  <p class="help-text" id="print-request-limits">
+    <% if limits.jobs_per_period.positive? %>
+      You can submit up to <%= pluralize(limits.jobs_per_period, "print request") %> in any <%= limits.period_days %>-day period.
+    <% end %>
+    <% if limits.concurrent_jobs.positive? %>
+      You can have up to <%= pluralize(limits.concurrent_jobs, "active print request") %> at a time. Jobs awaiting pickup count.
+    <% end %>
+    Each request counts once, regardless of quantity. Standard prints, assistive devices, and fidgets share these limits across pickup locations.
+  </p>
+<% end %>

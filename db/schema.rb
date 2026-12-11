@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_11_170000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_11_180000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -216,6 +216,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_170000) do
     t.boolean "scanner", default: false, null: false
     t.boolean "fdm_printer", default: false, null: false
     t.boolean "resin_printer", default: false, null: false
+  end
+
+  create_table "print_request_settings", force: :cascade do |t|
+    t.integer "jobs_per_period", default: 0, null: false
+    t.integer "period_days", default: 30, null: false
+    t.integer "concurrent_jobs", default: 0, null: false
+    t.integer "lock_version", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.check_constraint "concurrent_jobs >= 0", name: "print_request_settings_concurrent_jobs_nonnegative"
+    t.check_constraint "id = 1", name: "print_request_settings_singleton"
+    t.check_constraint "jobs_per_period >= 0", name: "print_request_settings_jobs_per_period_nonnegative"
+    t.check_constraint "period_days > 0", name: "print_request_settings_period_days_positive"
   end
 
   create_table "print_types", force: :cascade do |t|

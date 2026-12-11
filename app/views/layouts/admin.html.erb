@@ -35,9 +35,10 @@
             <%= admin_navigation_link "Help", admin_help_path, icon: :help, active: controller_name == "help" %>
           </div>
           <% if current_staff_user.admin? %>
-            <details class="mt-7 border-t border-slate-100 pt-4" <%= "open" if %w[resources automations].include?(controller_name) %>>
+            <details class="mt-7 border-t border-slate-100 pt-4" <%= "open" if %w[resources automations settings].include?(controller_name) %>>
               <summary class="admin-nav-link"><%= admin_icon(:settings) %><span>Administration</span></summary>
               <div class="mt-1 space-y-1 pl-8">
+                <%= link_to "Settings", admin_settings_path, class: "admin-nav-link", "aria-current": ("page" if controller_name == "settings") %>
                 <%= link_to "Automations", admin_automations_path, class: "admin-nav-link", "aria-current": ("page" if controller_name == "automations") %>
                 <% Admin::ResourcesController::RESOURCES.each do |key, definition| %>
                   <%= link_to definition[:label], admin_resources_path(resource: key), class: "block rounded-lg px-3 py-2 text-sm #{params[:resource] == key ? 'bg-brand-50 font-medium text-brand-800' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'}", "aria-current": ("page" if params[:resource] == key) %>

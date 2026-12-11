@@ -18,7 +18,8 @@ module BrowserFixtureDatabaseGuard
       raise Error, "The connected database is not the expected local test database."
     end
 
-    models ||= [Patron, StaffUser, Job, Conversation, Message, Notification, PrintableModel, Printer, AutomationPolicy, Audited::Audit]
+    models ||= [Patron, StaffUser, Job, Conversation, Message, Notification, PrintableModel, Printer,
+      AutomationPolicy, PrintRequestSettings, Audited::Audit]
     models.each do |model|
       if model.exists?
         raise Error, "Refusing to export existing #{model.name} records. Use an empty test database."

@@ -14,6 +14,7 @@ custom actions, models, and installed authorization adapter on November 17,
 | Operation | Staff | Administrator |
 | --- | --- | --- |
 | Overview, statistics, workflow guide | Allowed | Allowed |
+| View or change per-patron print request limits in Settings | Denied | Allowed |
 | Preview or change scheduled rules and message wording in Automations | Denied | Allowed |
 | View and update existing jobs | Allowed | Allowed |
 | Preview and override an automatic patron message in the job editor | Denied | Allowed |

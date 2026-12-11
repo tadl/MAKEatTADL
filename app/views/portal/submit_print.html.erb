@@ -1,5 +1,6 @@
 <main class="container my-5">
   <h1 class="mb-4">Request a 3D Print</h1>
+  <%= render "portal/print_request_limits" %>
 
   <%= form_tag submit_print_path,
         multipart: true,

@@ -58,11 +58,12 @@ class Job < ApplicationRecord
   before_update :track_start_and_finish, if: :will_save_change_to_status_id?
 
   # Scopes for status filtering
+  INACTIVE_STATUS_CODES = %w[archived cancelled rejected abandoned].freeze
   scope :with_status, ->(code) {
     joins(:status).where(statuses: { code: code })
   }
-  scope :active,   -> { joins(:status).where.not(statuses: { code: %w[archived cancelled rejected abandoned] }) }
-  scope :inactive, -> { joins(:status).where(statuses:     { code: %w[archived cancelled rejected abandoned] }) }
+  scope :active,   -> { joins(:status).where.not(statuses: { code: INACTIVE_STATUS_CODES }) }
+  scope :inactive, -> { joins(:status).where(statuses: { code: INACTIVE_STATUS_CODES }) }
   scope :ongoing,  -> { with_status('ongoing') }
   scope :worked_by, ->(staff_id) { where(id: JobContribution.where(staff_user_id: staff_id).select(:job_id)) }
 

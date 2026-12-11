@@ -203,6 +203,27 @@ class PortalCatalogSelectionTest < ActionDispatch::IntegrationTest
     PortalController.define_method(:verify_recaptcha_with_logging!, @original_verifier)
   end
 
+  test "regular and catalog intake share the same patron limit and rejected requests send no messages" do
+    PrintRequestSettings.current.update!(concurrent_jobs: 1)
+    regular = request_params(nil, url: "https://example.org/request.stl", notes: "Print settings")
+    email = regular[:patron][:email]
+    post create_print_job_path, params: regular
+    assert_redirected_to thank_you_path(kind: "patron")
+    existing = Patron.find_by!(email: email)
+
+    @public_models.each do |collection, model|
+      catalog = request_params(model.id, notes: "Another print")
+      catalog[:patron][:email] = " #{email.upcase} "
+      assert_no_difference ["PrintJob.count", "Patron.count", "Message.count", "Conversation.count", "ActiveStorage::Attachment.count"] do
+        assert_no_enqueued_jobs { post collection_path(collection), params: catalog }
+      end
+      assert_response :unprocessable_content
+      assert_match "1 active print job", response.body
+      assert_select "input[name='job[printable_model_id]'][value=?][checked]", model.id.to_s
+    end
+    assert_equal 1, existing.jobs.count
+  end
+
   test "public collections accept their own models with the existing file pricing and status behavior" do
     @public_models.each do |collection, model|
       assert_difference ["PrintJob.count", "Patron.count", "Conversation.count"], 1 do
@@ -230,6 +251,22 @@ class PortalCatalogSelectionTest < ActionDispatch::IntegrationTest
       assert_rejected_selection(collection, other_model.id)
       assert_select "input[name='job[printable_model_id]'][value='#{other_model.id}']", count: 0
     end
+  end
+
+  test "patrons see enabled request limits on all three print forms" do
+    get submit_print_path
+    assert_response :success
+    assert_select "#print-request-limits", count: 0
+    PrintRequestSettings.current.update!(jobs_per_period: 3, period_days: 14, concurrent_jobs: 1)
+    [submit_print_path, submit_assistive_path, submit_fidget_path].each do |path|
+      get path
+      assert_response :success
+      assert_select "#print-request-limits", text: /3 print requests in any 14-day period/
+      assert_select "#print-request-limits", text: /1 active print request at a time/
+    end
+    get submit_staff_path
+    assert_response :success
+    assert_select "#print-request-limits", count: 0
   end
 
   test "print requests use the only available process and stop when all processes are disabled" do

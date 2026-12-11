@@ -97,6 +97,12 @@ create operational records for your installation:
   Disabling a type keeps existing jobs, printers, and statistics intact. Disabling
   every type closes print intake until an administrator enables one again.
 - Add or deactivate filament colors beyond the seeded black and white defaults.
+- In **Administration → Settings**, set either a rolling submission limit or an
+  active-job limit per patron, or use both. A value of **0** turns that limit
+  off. For one print at a time through pickup, set **Concurrent jobs** to **1**
+  and leave **Jobs per period** at **0**. Standard, assistive, and fidget requests
+  count together across pickup locations. Lowering a limit or merging duplicate
+  patron accounts preserves accepted jobs. Further requests must fit both limits.
 
 ---
 

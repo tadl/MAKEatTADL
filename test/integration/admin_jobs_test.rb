@@ -350,6 +350,29 @@ class AdminJobsTest < ActionDispatch::IntegrationTest
     assert_equal original_attributes, job.reload.attributes
   end
 
+  test "staff-entered requests and attempted reopenings respect the patron's existing queue" do
+    @staff.update!(admin: true)
+    patron = create_patron
+    current = create_print_job(patron: patron, status_code: "ready_for_pickup")
+    closed = create_print_job(patron: patron, status_code: "archived")
+    PrintRequestSettings.current.update!(concurrent_jobs: 1)
+
+    assert_no_difference ["Job.count", "Audited::Audit.count", "JobContribution.count", "Message.count"] do
+      assert_no_enqueued_emails do
+        post admin_jobs_path, params: { job: { type: "PrintJob", patron_id: patron.id,
+          status_id: ensure_status("pending").id, category_id: ensure_category("Patron").id,
+          pickup_location: current.pickup_location, url: "https://example.org/new-print" } }
+        assert_response :unprocessable_content
+        assert_match "1 active print job", response.body
+
+        patch admin_job_path(closed), params: { job: { status_id: ensure_status("approved").id } }
+        assert_response :unprocessable_content
+        assert_match "1 active print job", response.body
+      end
+    end
+    assert_equal "archived", closed.reload.status.code
+  end
+
   test "administrators can create either job type and retain scan identity on edit" do
     @staff.update!(admin: true)
     patron = create_patron
