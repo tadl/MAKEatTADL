@@ -42,6 +42,24 @@ class InboundMailgunTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a missing or unusable reply does not claim the delivery or create a message" do
+    with_env("MAILGUN_WEBHOOK_SIGNING_KEY" => "test-signing-key") do
+      delivery = signed_mailgun_params
+      assert_no_difference ["MailgunDelivery.count", "Message.count"] do
+        [delivery.except("body-plain"), delivery.merge("body-plain" => "  \n"),
+         delivery.merge("body-plain" => ["not plain text"])].each do |invalid|
+          post "/inbound/mailgun", params: invalid
+          assert_response :unprocessable_content
+        end
+      end
+
+      assert_difference ["MailgunDelivery.count", "Message.count"], 1 do
+        post "/inbound/mailgun", params: delivery
+        assert_response :success
+      end
+    end
+  end
+
   test "an already committed Mailgun delivery is acknowledged without creating a second message" do
     with_env("MAILGUN_WEBHOOK_SIGNING_KEY" => "test-signing-key") do
       params = signed_mailgun_params(timestamp: Time.current.to_i.to_s, token: "repeat-token")

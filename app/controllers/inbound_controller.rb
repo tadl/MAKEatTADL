@@ -18,9 +18,7 @@ class InboundController < ActionController::API
     return head :unauthorized unless valid_mailgun_signature?
 
     recipient   = params[:recipient]
-    raw_body    = params['body-plain']
     from_header = params[:from]
-    cleaned     = EmailReplyParser.parse_reply(raw_body)
 
     # 1) extract conversation token
     token = recipient.to_s[/\Amake\+([^@]+)@/, 1]
@@ -41,6 +39,12 @@ class InboundController < ActionController::API
     unless patron.email.downcase == from_email.downcase
       return head :unauthorized
     end
+
+    raw_body = params['body-plain']
+    return head :unprocessable_content unless raw_body.is_a?(String) && raw_body.present?
+
+    cleaned = EmailReplyParser.parse_reply(raw_body)
+    return head :unprocessable_content if cleaned.blank?
 
     MailgunDelivery.record_once!(timestamp: params[:timestamp], token: params[:token]) do
       conversation.messages.create!(body: cleaned, author: patron)
