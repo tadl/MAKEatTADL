@@ -94,6 +94,7 @@ class AdminModelLibraryTest < ActionDispatch::IntegrationTest
 
   test "new model defaults to staff library and form excludes duplicate or unrelated categories" do
     @staff.update!(admin: true)
+    original_staff = Category.find_sole_by(name: "Staff")
     duplicate_staff = legacy_duplicate_category("Staff")
     legacy_duplicate_category("Patron")
     sign_in_staff(@staff)
@@ -102,7 +103,7 @@ class AdminModelLibraryTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_equal ["Staff library", "Assistive", "Fidget"], css_select("select[name='printable_model[category_id]'] option").map(&:text)
-    assert_select "select[name='printable_model[category_id]'] option[selected][value='#{ensure_category('Staff').id}']", text: "Staff library"
+    assert_select "select[name='printable_model[category_id]'] option[selected][value='#{original_staff.id}']", text: "Staff library"
     assert_select "select[name='printable_model[category_id]'] option[value='#{duplicate_staff.id}']", count: 0
 
     assert_no_difference "Category.count" do
@@ -111,7 +112,7 @@ class AdminModelLibraryTest < ActionDispatch::IntegrationTest
 
     saved = PrintableModel.find_by!(code: "staff-only-default")
     assert_redirected_to admin_printable_model_path(saved)
-    assert_equal "Staff", saved.category.name
+    assert_equal original_staff, saved.category
   end
 
   test "missing Staff category cannot silently select a public collection" do
